@@ -141,7 +141,8 @@ export function syncLibrary(job: LibrarySyncJob): Promise<void> {
 export async function stopLibrarySync(): Promise<void> {
   const current = active;
   current?.controller.abort();
-  await current?.done;
+  stops += 1;
+  await Promise.allSettled([current?.done, ...refreshes]);
 }
 
 /** Stops syncing and deletes the library (sign-out, or offline support turned off). */
@@ -152,21 +153,47 @@ export async function clearLibrary(): Promise<void> {
   setStatus({ ...IDLE, version: status.version });
 }
 
+/** Video-page refreshes in flight: stopping waits for them too. */
+const refreshes = new Set<Promise<void>>();
+/** Counts stops: a refresh started before the latest one writes nothing more. */
+let stops = 0;
+
+async function refresh(
+  token: string,
+  post: VideoPost,
+  options: { readonly withComments: boolean; readonly stopsAtStart: number },
+): Promise<void> {
+  const current = (): boolean => stops === options.stopsAtStart;
+  const db = await offlineDb();
+  if (!(await knownPostIds(db, [post.id])).has(post.id) || !current()) {
+    return;
+  }
+  await savePostDetail(db, post);
+  if (!options.withComments) {
+    return;
+  }
+  const comments = await fetchAllComments(token, post.id);
+  if (current()) {
+    await saveComments(db, post.id, comments);
+  }
+}
+
 /**
  * The video page, online: saves the post's fresh details and reactions, and refetches its comments
- * when they're kept. Only posts the library holds are refreshed.
+ * when they're kept. Only posts the library holds are refreshed, and a refresh overtaken by a stop
+ * (sign-out, a new choice in the wizard) doesn't write: it could bring back deleted comments.
  */
-export async function refreshLibraryPost(
+export function refreshLibraryPost(
   token: string,
   post: VideoPost,
   withComments: boolean,
 ): Promise<void> {
-  const db = await offlineDb();
-  if (!(await knownPostIds(db, [post.id])).has(post.id)) {
-    return;
-  }
-  await savePostDetail(db, post);
-  if (withComments) {
-    await saveComments(db, post.id, await fetchAllComments(token, post.id));
-  }
+  const running = refresh(token, post, { withComments, stopsAtStart: stops });
+  refreshes.add(running);
+  void running
+    .catch(() => undefined)
+    .finally(() => {
+      refreshes.delete(running);
+    });
+  return running;
 }
