@@ -142,7 +142,32 @@ describe('VideoComments', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('loaded comments win over saved ones, and the footer follows the live query', async () => {
+  it('longer loaded comments win over saved ones, and the footer follows the live query', async () => {
+    const loaded = commentsFor(3);
+    await renderComments(
+      pageData({
+        loadedComments: loaded,
+        savedComments: commentsFor(2),
+        comments: queryResult({ data: { pages: [loaded] }, isError: true }),
+      }),
+    );
+    expect(screen.getByTestId('comment-p1-comment-3')).toBeTruthy();
+    expect(screen.getByTestId('comments-retry')).toBeTruthy();
+  });
+
+  it('equally long loaded comments win over saved ones, and the footer follows the live query', async () => {
+    const loaded = commentsFor(2);
+    await renderComments(
+      pageData({
+        loadedComments: loaded,
+        savedComments: commentsFor(2),
+        comments: queryResult({ data: { pages: [loaded] }, isError: true }),
+      }),
+    );
+    expect(screen.getByTestId('comments-retry')).toBeTruthy();
+  });
+
+  it('a longer saved thread wins over fewer loaded comments, with a settled footer', async () => {
     const loaded = commentsFor(1);
     await renderComments(
       pageData({
@@ -151,8 +176,20 @@ describe('VideoComments', () => {
         comments: queryResult({ data: { pages: [loaded] }, isError: true }),
       }),
     );
-    expect(screen.queryByTestId('comment-p1-comment-2')).toBeNull();
-    expect(screen.getByTestId('comments-retry')).toBeTruthy();
+    expect(screen.getByTestId('comment-p1-comment-2')).toBeTruthy();
+    expect(screen.queryByTestId('comments-retry')).toBeNull();
+  });
+
+  it('saved comments replace an empty loaded list', async () => {
+    await renderComments(
+      pageData({
+        loadedComments: [],
+        savedComments: commentsFor(2),
+        comments: queryResult({ data: { pages: [[]] }, isError: true }),
+      }),
+    );
+    expect(screen.getByTestId('comment-p1-comment-2')).toBeTruthy();
+    expect(screen.queryByTestId('comments-retry')).toBeNull();
   });
 
   it('with no post, shows the download’s details', async () => {

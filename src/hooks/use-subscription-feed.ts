@@ -8,7 +8,8 @@ import {
 } from '@tanstack/react-query';
 
 import { isNonEmpty } from '@/hooks/is-non-empty';
-import { authenticatedFetch, AssDass, type Video } from '@/shared';
+import { AssDass, type Video } from '@/shared';
+import { fetchCreatorVideos, type CreatorPostsParams } from '@/utils/creator-posts-api';
 
 /**
  * One page of videos per creator. Floatplane's content API lists a single creator per request,
@@ -50,49 +51,12 @@ export type SubscriptionFeed = UseInfiniteQueryResult<InfiniteData<FeedPage, Cur
 };
 
 /** The request settings shared by every creator of a round. */
-interface RoundParams {
-  token: string;
-  limit: number;
-  search: string;
-  sort: AssDass;
-  channel: string | undefined;
-}
+type RoundParams = CreatorPostsParams;
 
 interface CreatorRound {
   id: string;
   fetchAfter: number;
   videos: Video[];
-}
-
-/** Videos of one creator as returned by /api/v3/content/creator. */
-async function fetchCreatorVideos(
-  { token, limit, search, sort, channel }: RoundParams,
-  { id, fetchAfter }: { id: string; fetchAfter: number },
-): Promise<Video[]> {
-  const queryParams = new URLSearchParams({
-    id,
-    limit: limit.toString(),
-    fetchAfter: fetchAfter.toString(),
-    search,
-    sort,
-    hasVideo: 'false',
-    hasAudio: 'false',
-    hasPicture: 'false',
-    hasText: 'false',
-  });
-  if (isNonEmpty(channel)) {
-    queryParams.append('channel', channel);
-  }
-
-  const response = await authenticatedFetch(
-    `/api/v3/content/creator?${queryParams.toString()}`,
-    token,
-  );
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Failed to fetch videos: ${String(response.status)} - ${errorText}`);
-  }
-  return (await response.json()) as Video[];
 }
 
 function compareByRelease(a: Video, b: Video, sort: AssDass): number {

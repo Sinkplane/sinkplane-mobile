@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
 
-import { commentsToShow, useVideoPageData } from '@/components/video-page/use-video-page-data';
+import { useVideoPageData } from '@/components/video-page/use-video-page-data';
 import type { PostComment } from '@/hooks/use-post-comments';
 import type { VideoPost } from '@/shared';
 import {
@@ -19,6 +19,11 @@ jest.mock('@/hooks/use-offline', () => ({ useIsOffline: () => mockOffline() }));
 const mockPostCache = jest.fn();
 jest.mock('@/hooks/use-post-cache', () => ({
   usePostCache: (...args: unknown[]): unknown => mockPostCache(...args),
+}));
+
+const mockLibraryPost = jest.fn();
+jest.mock('@/hooks/use-library-post', () => ({
+  useLibraryPost: (...args: unknown[]): unknown => mockLibraryPost(...args),
 }));
 
 const mockComments = jest.fn();
@@ -73,6 +78,7 @@ const commentsQuery = (pages: PostComment[][] | undefined) => ({
 beforeEach(() => {
   mockOffline.mockReset().mockReturnValue(false);
   mockPostCache.mockReset().mockReturnValue(undefined);
+  mockLibraryPost.mockReset().mockReturnValue(undefined);
   mockComments.mockReset().mockReturnValue(commentsQuery(undefined));
   mockReaction.mockReset().mockReturnValue({ marker: 'reaction' });
   mockResume.mockReset().mockReturnValue({ ready: true, seconds: 12 });
@@ -180,6 +186,71 @@ describe('useVideoPageData', () => {
     });
   });
 
+  describe('the offline library copy', () => {
+    const libraryPost = makeVideoPost(
+      makeVideo(techCreator, techMainChannel, { id: 'p1', title: 'Library title' }),
+    );
+    const library = (commentCount: number) => ({
+      post: libraryPost,
+      comments: comments(commentCount),
+    });
+
+    beforeEach(() => {
+      mockOffline.mockReturnValue(true);
+      mockGetPost.mockReturnValue({ data: undefined, isError: false });
+    });
+
+    it('asks for the library post with the loaded post and the token', async () => {
+      mockGetPost.mockReturnValue({ data: post });
+      await render();
+      expect(mockLibraryPost).toHaveBeenCalledWith('p1', { post, token: 'tok' });
+    });
+
+    it('is used when there is no cached copy', async () => {
+      mockLibraryPost.mockReturnValue(library(3));
+      const { result } = await render();
+
+      expect(result.current.postData).toBe(libraryPost);
+      expect(result.current.savedComments).toHaveLength(3);
+    });
+
+    it('has no saved comments when the library kept none', async () => {
+      mockLibraryPost.mockReturnValue(library(0));
+      const { result } = await render();
+
+      expect(result.current.postData).toBe(libraryPost);
+      expect(result.current.savedComments).toBeUndefined();
+    });
+
+    it('the cached post wins, the library comments win when it has any', async () => {
+      const cachedComments = comments(2);
+      mockPostCache.mockReturnValue({ post: savedPost, comments: cachedComments, savedAt: 'x' });
+      mockLibraryPost.mockReturnValue(library(4));
+      const { result } = await render();
+
+      expect(result.current.postData).toBe(savedPost);
+      expect(result.current.savedComments).toHaveLength(4);
+    });
+
+    it('the cached comments stay when the library has none', async () => {
+      const cachedComments = comments(2);
+      mockPostCache.mockReturnValue({ post: savedPost, comments: cachedComments, savedAt: 'x' });
+      mockLibraryPost.mockReturnValue(library(0));
+      const { result } = await render();
+
+      expect(result.current.savedComments).toBe(cachedComments);
+    });
+
+    it('online it only stands in when the post request failed', async () => {
+      mockOffline.mockReturnValue(false);
+      mockLibraryPost.mockReturnValue(library(1));
+      expect((await render()).result.current.postData).toBeUndefined();
+
+      mockGetPost.mockReturnValue({ data: undefined, isError: true });
+      expect((await render()).result.current.postData).toBe(libraryPost);
+    });
+  });
+
   it('prefers the loaded post over the saved one', async () => {
     mockPostCache.mockReturnValue({ post: savedPost, comments: [], savedAt: 'x' });
     const { result } = await render();
@@ -248,30 +319,5 @@ describe('useVideoPageData › start position', () => {
     mockResume.mockReturnValue({ ready: true, seconds: 99 });
     await rerender({});
     expect(result.current.resume).toEqual({ ready: true, seconds: undefined });
-  });
-});
-
-describe('commentsToShow', () => {
-  const base = { loadedComments: undefined, savedComments: undefined };
-
-  it('lists the loaded comments', () => {
-    const loaded = comments(1);
-    const data = { ...base, loadedComments: loaded, savedComments: comments(2) };
-    expect(commentsToShow(data as never)).toBe(loaded);
-  });
-
-  it('else the saved ones', () => {
-    const saved = comments(2);
-    expect(commentsToShow({ ...base, savedComments: saved } as never)).toBe(saved);
-  });
-
-  it('else none', () => {
-    expect(commentsToShow(base as never)).toEqual([]);
-  });
-
-  it('an empty loaded list wins over the saved ones', () => {
-    expect(
-      commentsToShow({ ...base, loadedComments: [], savedComments: comments(2) } as never),
-    ).toEqual([]);
   });
 });

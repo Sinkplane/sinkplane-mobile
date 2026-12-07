@@ -63,7 +63,8 @@
           "savePhotosPermission": "Allow $(PRODUCT_NAME) to save downloaded videos to your photo library.",
           "granularPermissions": ["video"]
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,
