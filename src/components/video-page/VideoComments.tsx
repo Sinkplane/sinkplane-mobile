@@ -6,7 +6,11 @@ import { DownloadedVideoDetails } from '@/components/downloads/DownloadedVideoDe
 import { useGoBack } from '@/components/downloads/ScreenHeader';
 import { CommentItem } from '@/components/video-page/CommentItem';
 import { CommentsFooter, type CommentsFooterState } from '@/components/video-page/CommentsFooter';
-import { commentsToShow, type VideoPageData } from '@/components/video-page/use-video-page-data';
+import {
+  commentsToShow,
+  showsSavedComments,
+  type VideoPageData,
+} from '@/components/video-page/use-video-page-data';
 import { VideoDetails } from '@/components/video-page/VideoDetails';
 import type { PostComment } from '@/hooks/use-post-comments';
 import { useColorScheme } from '@/shared';
@@ -18,7 +22,7 @@ const COMMENTS_END_REACHED_THRESHOLD = 0.5;
 /** The footer reads the live comments query, or (offline, from the saved copy) a settled one. */
 function footerState(data: VideoPageData): CommentsFooterState {
   const { comments, savedComments } = data;
-  if (data.loadedComments !== undefined || savedComments === undefined) {
+  if (!showsSavedComments(data) || savedComments === undefined) {
     return comments;
   }
   return {

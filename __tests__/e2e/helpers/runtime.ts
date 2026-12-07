@@ -25,6 +25,8 @@ import type * as FoldPostureMockModule from '@test/mocks/fold-posture';
 import type * as FileSystemMockModule from '@test/mocks/expo-file-system';
 import type * as MediaLibraryMockModule from '@test/mocks/expo-media-library';
 import type * as NetworkMockModule from '@test/mocks/expo-network';
+import type * as SqliteMockModule from '@test/mocks/expo-sqlite';
+import type { OfflinePreferences } from '@/utils/offline/offline-preferences';
 import type * as WindowSizeHelperModule from '@test/window-size';
 import type * as SocketExports from './mock-floatplane-socket';
 import type * as ReactNativeModule from 'react-native';
@@ -45,6 +47,10 @@ type FoldPostureMock = typeof FoldPostureMockModule;
 type FileSystemMock = typeof FileSystemMockModule;
 type MediaLibraryMock = typeof MediaLibraryMockModule;
 type NetworkMock = typeof NetworkMockModule;
+type SqliteMock = typeof SqliteMockModule;
+
+/** `OFFLINE_PREFERENCES_KEY` (not imported: app modules load per test, after the module reset). */
+const OFFLINE_PREFERENCES_KEY = 'sinkplane.offline.preferences';
 type WindowSizeHelper = typeof WindowSizeHelperModule;
 type SocketModule = typeof SocketExports;
 type ReactNative = typeof ReactNativeModule;
@@ -75,6 +81,13 @@ export type Runtime = TestUtils & {
   mediaLibrary: MediaLibraryMock['mockMediaLibrary'];
   /** expo-network mock: `set({ isConnected, isInternetReachable })`, `offline()`, `online()`. */
   network: NetworkMock['mockNetwork'];
+  /** The in-memory SQLite behind the offline library. */
+  sqlite: SqliteMock['mockSqlite'];
+  /**
+   * The saved offline support choice. Every test starts with offline support off (the wizard
+   * already done); `null` brings the first-run wizard back.
+   */
+  seedOfflinePreferences: (preferences: OfflinePreferences | null) => void;
   /** `Alert.alert` (stubbed): read it with `lastAlert`, press with `pressAlertButton` (@test/alert). */
   alert: ReturnType<typeof spyOnAlert>;
   /** Puts downloaded videos on the device (default: DOWNLOADED_VIDEOS from @test/fixtures-downloads). */
@@ -115,6 +128,7 @@ export function loadRuntime(): Runtime {
   );
   const foldPostureMock = jest.requireActual<FoldPostureMock>('@test/mocks/fold-posture');
   const networkMock = jest.requireActual<NetworkMock>('@test/mocks/expo-network');
+  const sqliteMock = jest.requireActual<SqliteMock>('@test/mocks/expo-sqlite');
   const windowSize = jest.requireActual<WindowSizeHelper>('@test/window-size');
   const fileSystemMock = jest.requireActual<FileSystemMock>('@test/mocks/expo-file-system');
   const mediaLibraryMock = jest.requireActual<MediaLibraryMock>('@test/mocks/expo-media-library');
@@ -133,6 +147,15 @@ export function loadRuntime(): Runtime {
   fileSystemMock.mockFileSystem.reset();
   mediaLibraryMock.mockMediaLibrary.reset();
   secureStore.items.clear();
+  sqliteMock.mockSqlite.reset();
+  const seedOfflinePreferences = (preferences: OfflinePreferences | null): void => {
+    if (preferences === null) {
+      secureStore.items.delete(OFFLINE_PREFERENCES_KEY);
+    } else {
+      secureStore.items.set(OFFLINE_PREFERENCES_KEY, JSON.stringify(preferences));
+    }
+  };
+  seedOfflinePreferences({ level: 'none', since: null });
   nativeMocks.mockWebViewState.props = null;
   nativeMocks.mockWebViewState.mounts = 0;
   videoMock.resetMockVideoPlayerState();
@@ -157,6 +180,8 @@ export function loadRuntime(): Runtime {
     fileSystem: fileSystemMock.mockFileSystem,
     mediaLibrary: mediaLibraryMock.mockMediaLibrary,
     network: networkMock.mockNetwork,
+    sqlite: sqliteMock.mockSqlite,
+    seedOfflinePreferences,
     alert: spyOnAlert(reactNative.Alert),
     seedDownloads: (videos?: readonly DownloadedVideo[]) => {
       seedDownloads(fileSystemMock.mockFileSystem, videos);

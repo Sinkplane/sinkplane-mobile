@@ -9,6 +9,7 @@ import {
   fixtureUser,
   gamingCreator,
   makeChannelVideos,
+  makeVideoPost,
   techCreator,
 } from '@test/fixtures';
 import type { PostComment } from '@/hooks/use-post-comments';
@@ -105,6 +106,8 @@ export class FloatplaneApiStore {
   historyPageSize = 20;
   /** Post overrides: id → post (defaults are derived from `videos` + `interactions` + `progress`). */
   posts = new Map<string, VideoPost>();
+  /** WebVTT caption files served at `captionUrl(postId)`: postId → file text (see `setCaptions`). */
+  captions = new Map<string, string>();
   /** Comment overrides: postId → list (default: 3 comments per post). */
   comments = new Map<string, PostComment[]>();
   /** Delivery overrides: attachment guid → payload (default: playable delivery). */
@@ -207,6 +210,40 @@ export class FloatplaneApiStore {
     this.videos.set(creatorId, byChannel);
   }
 
+  /** Where a post's caption track points (`GET /api/v3/mock/captions?id=<postId>`). */
+  captionUrl(postId: string): string {
+    return `https://www.floatplane.com/api/v3/mock/captions?id=${encodeURIComponent(postId)}`;
+  }
+
+  /**
+   * Give a feed post an English caption track: the post's details list it and the mock serves
+   * `vtt` (the WebVTT file's text) from the track's URL.
+   */
+  setCaptions(postId: string, vtt: string): void {
+    const video = this.findVideo(postId);
+    if (video === undefined) {
+      throw new Error(`No feed post ${postId} to caption`);
+    }
+    const base = this.posts.get(postId) ?? makeVideoPost(video);
+    const [attachment] = base.videoAttachments;
+    if (attachment === undefined) {
+      throw new Error(`Post ${postId} has no video attachment to caption`);
+    }
+    const track = {
+      id: `${postId}-captions`,
+      src: this.captionUrl(postId),
+      kind: 'captions',
+      language: 'en',
+      generated: false,
+      processing: false,
+    };
+    this.posts.set(postId, {
+      ...base,
+      videoAttachments: [{ ...attachment, textTracks: [track] }],
+    });
+    this.captions.set(postId, vtt);
+  }
+
   /** Upsert a watch-history entry for a video (the latest progress + updatedAt win). */
   seedHistoryEntry(video: Video, progress: number, updatedAt = '2026-01-15T12:00:00.000Z'): void {
     const existing = this.history.find((entry) => entry.video.id === video.id);
@@ -287,6 +324,7 @@ export class FloatplaneApiStore {
     this.historyPageSize = 20;
     this.posts.clear();
     this.comments.clear();
+    this.captions.clear();
     this.deliveries.clear();
     this.downloadDeliveries.clear();
     this.liveNow.clear();

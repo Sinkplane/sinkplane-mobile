@@ -151,6 +151,12 @@ const saveProgress: RouteHandler = (store, req) => {
   return ok('OK');
 };
 
+/** A post's WebVTT caption file (`setCaptions`). */
+const captionFile: RouteHandler = (store, { params }) => {
+  const vtt = store.captions.get(params.get('id') ?? '');
+  return vtt === undefined ? apiError(404, 'notFoundError', 'No captions.') : ok(vtt);
+};
+
 /** Related posts: an override, else up to 5 other videos from the post's channel. */
 const relatedPosts: RouteHandler = (store, { params }) => {
   const id = params.get('id') ?? '';
@@ -179,4 +185,5 @@ export const VIDEO_PAGE_ROUTES = new Map<string, RouteHandler>([
   ['POST /api/v3/comment/dislike', (store, req) => toggleCommentReaction(store, req, 'dislike')],
   ['POST /api/v3/content/progress', saveProgress],
   ['GET /api/v3/content/related', relatedPosts],
+  ['GET /api/v3/mock/captions', captionFile],
 ]);

@@ -60,6 +60,9 @@ jest.mock('expo-media-library', () => jest.requireActual<object>('@test/mocks/ex
 // expo-network — connectivity the tests flip (`rt.network`).
 jest.mock('expo-network', () => jest.requireActual<object>('@test/mocks/expo-network'));
 
+// expo-sqlite — the offline library: real SQL on Node's built-in SQLite, in memory (`rt.sqlite`).
+jest.mock('expo-sqlite', () => jest.requireActual<object>('@test/mocks/expo-sqlite'));
+
 // ---------------------------------------------------------------------------
 // expo-splash-screen
 // ---------------------------------------------------------------------------

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 
 import { useIsOffline } from '@/hooks/use-offline';
-import { usePostCache } from '@/hooks/use-post-cache';
+import { useLibraryPost } from '@/hooks/use-library-post';
+import { usePostCache, type CachedPost } from '@/hooks/use-post-cache';
 import {
   usePostComments,
   type PostComment,
@@ -13,6 +14,7 @@ import { useSuggestedVideos } from '@/hooks/use-suggested-videos';
 import { useDownloadedVideo } from '@/hooks/use-video-download';
 import { useGetVideoDelivery, useGetVideoPost, useSession, type VideoPost } from '@/shared';
 import type { DownloadedVideo } from '@/utils/download-library';
+import type { LibraryPost } from '@/utils/offline/offline-details';
 import { getStreamUrl } from '@/utils/stream-source';
 
 type VideoAttachment = VideoPost['videoAttachments'][number];
@@ -73,6 +75,30 @@ function fallbackTo<T>(saved: T | undefined, offline: boolean, failed: boolean):
   return offline || failed ? saved : undefined;
 }
 
+interface SavedCopy {
+  readonly post: VideoPost | undefined;
+  readonly comments: readonly PostComment[] | undefined;
+}
+
+const NOTHING_SAVED: SavedCopy = { post: undefined, comments: undefined };
+
+const libraryCopy = (library: LibraryPost | undefined): SavedCopy =>
+  library === undefined
+    ? NOTHING_SAVED
+    : { post: library.post, comments: library.comments.length > 0 ? library.comments : undefined };
+
+/**
+ * What stands in offline: the copy saved when the page was last opened, else the offline library's.
+ * The library's comments win when it has any (with offline support it keeps them all, refreshed).
+ */
+function savedCopy(cached: CachedPost | undefined, library: LibraryPost | undefined): SavedCopy {
+  const fromLibrary = libraryCopy(library);
+  if (cached === undefined) {
+    return fromLibrary;
+  }
+  return { post: cached.post, comments: fromLibrary.comments ?? cached.comments };
+}
+
 type PostQuery = ReturnType<typeof useGetVideoPost>;
 type DeliveryQuery = ReturnType<typeof useGetVideoDelivery>;
 
@@ -108,8 +134,11 @@ export function useVideoPageData(id: string): VideoPageData {
   const post = useGetVideoPost(apiToken, expiration, id);
   const download = useDownloadedVideo(id);
   const { comments, loaded } = useLoadedComments(token, id);
-  const saved = usePostCache(id, post.data, loaded);
-  const postData = post.data ?? fallbackTo(saved?.post, offline, post.isError);
+  const saved = savedCopy(
+    usePostCache(id, post.data, loaded),
+    useLibraryPost(id, { post: post.data, token }),
+  );
+  const postData = post.data ?? fallbackTo(saved.post, offline, post.isError);
   const attachment = firstAttachment(postData);
   const stream = attachmentToStream(attachment, download);
   const delivery = useGetVideoDelivery(apiToken, expiration, stream);
@@ -124,7 +153,7 @@ export function useVideoPageData(id: string): VideoPageData {
     streamUrl: getStreamUrl(delivery.data),
     comments,
     loadedComments: loaded,
-    savedComments: fallbackTo(saved?.comments, offline, comments.isError),
+    savedComments: fallbackTo(saved.comments, offline, comments.isError),
     reaction: usePostReaction(token, postData),
     resume: useStartPosition(token, id, { offline, data: postData }),
     suggested: useSuggestedVideos(token, expiration, id),
@@ -133,5 +162,14 @@ export function useVideoPageData(id: string): VideoPageData {
 
 /** The comments to list: the loaded ones, else (offline) the saved ones. */
 export function commentsToShow(data: VideoPageData): readonly PostComment[] {
-  return data.loadedComments ?? data.savedComments ?? [];
+  return showsSavedComments(data) ? (data.savedComments ?? []) : (data.loadedComments ?? []);
+}
+
+/**
+ * Whether the saved comments stand in (offline, or the request failed): when none loaded, or the
+ * saved thread has more than the pages loaded earlier this session.
+ */
+export function showsSavedComments(data: VideoPageData): boolean {
+  const saved = data.savedComments;
+  return saved !== undefined && saved.length > (data.loadedComments?.length ?? -1);
 }

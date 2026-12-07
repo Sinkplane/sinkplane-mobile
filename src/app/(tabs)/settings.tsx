@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DownloadedVideosList } from '@/components/settings/DownloadedVideosList';
 import { DownloadsRow } from '@/components/settings/DownloadsRow';
 import { NotificationSettings } from '@/components/settings/NotificationSettings';
+import { OfflineSupportRow } from '@/components/settings/OfflineSupportRow';
 import { ProfileHeader } from '@/components/settings/ProfileHeader';
 import { SubscriptionList } from '@/components/settings/SubscriptionList';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
@@ -79,6 +80,11 @@ function PreferenceSections({
       <Section title="Notifications">
         <View style={styles.section}>
           <NotificationSettings token={token} />
+        </View>
+      </Section>
+      <Section title="Offline support">
+        <View style={styles.section}>
+          <OfflineSupportRow />
         </View>
       </Section>
       <Section title="Downloads">

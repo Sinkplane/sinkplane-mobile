@@ -9,7 +9,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { isPlayerRoute, MiniPlayer } from '@/components/player/MiniPlayer';
 import { PlaybackProvider } from '@/components/player/PlaybackSession';
 import { lockAppOrientation } from '@/hooks/use-fullscreen-orientation';
+import { useClearLibraryOnSignOut } from '@/hooks/use-library';
 import { useNotificationSync } from '@/hooks/use-notification-sync';
+import { useOfflinePreferences } from '@/hooks/use-offline-preferences';
 import { useScreenLayout } from '@/hooks/use-screen-layout';
 import { useClearPostCacheOnSignOut } from '@/hooks/use-post-cache';
 import { useStopDownloadsOnSignOut } from '@/hooks/use-video-download';
@@ -104,17 +106,24 @@ function RootNavigator(): ReactElement {
   useNotificationSync(token, isLoading);
   useStopDownloadsOnSignOut(signedIn);
   useClearPostCacheOnSignOut(signedIn);
+  useClearLibraryOnSignOut(signedIn);
+  // First signed-in launch: the offline support wizard comes before the rest of the app.
+  const offlinePreferences = useOfflinePreferences();
+  const needsOfflineSetup = signedIn && offlinePreferences === null;
 
   // The playback session outlives the player pages (mini player); signing out stops it.
   return (
     <PlaybackProvider active={signedIn}>
       <View style={styles.root}>
         <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Protected guard={signedIn}>
+          <Stack.Protected guard={signedIn && !needsOfflineSetup}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="video/[id]" />
             <Stack.Screen name="live/[id]" />
             <Stack.Screen name="downloads/index" />
+          </Stack.Protected>
+          <Stack.Protected guard={signedIn}>
+            <Stack.Screen name="offline-setup" />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="sign-in" />
