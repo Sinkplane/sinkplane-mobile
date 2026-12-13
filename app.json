@@ -17,6 +17,7 @@
       }
     },
     "android": {
+      "package": "com.kingdomworks.sinkplane",
       "adaptiveIcon": {
         "backgroundColor": "#1B3480",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
