@@ -5,11 +5,11 @@ name: Android APK
 # The APK is signed with the Expo template's debug keystore: fine for sideloading, not for the
 # Play Store. android/ is gitignored, so each run generates it with `expo prebuild`.
 #
-# pull_request_target (not pull_request) so merged PRs from forks also get a token that can
-# publish. That's safe only because the job runs on merged PRs and checks out the merge
-# commit, i.e. code that is already on main. Never build an unmerged PR head here.
+# Merged PRs from forks get a read-only token (pull_request events), so they can't publish:
+# their APK is only uploaded to the run. pull_request_target would fix that, but GitHub blocks
+# it in public repos unless an Actions event policy allows it.
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
     branches: [main]
 
@@ -42,7 +42,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # Gradle wrapper/dependency caching (pull_request_target runs in main's cache scope).
+      # Gradle wrapper/dependency caching. Caches written on pull_request refs aren't shared
+      # between PRs, so expect mostly cold builds.
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Generate native Android project (expo prebuild)
