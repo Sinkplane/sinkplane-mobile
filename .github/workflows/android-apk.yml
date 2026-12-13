@@ -1,0 +1,87 @@
+name: Android APK
+
+# Builds a release APK for every PR merged into main and publishes it as a GitHub pre-release
+# (tag android-pr-<number>). Built on the runner with Gradle (no EAS credits or Expo token).
+# The APK is signed with the Expo template's debug keystore: fine for sideloading, not for the
+# Play Store. android/ is gitignored, so each run generates it with `expo prebuild`.
+#
+# Merged PRs from forks get a read-only token (pull_request events), so they can't publish:
+# their APK is only uploaded to the run. pull_request_target would fix that, but GitHub blocks
+# it in public repos unless an Actions event policy allows it.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write # create the tag + pre-release
+  # Lets GITHUB_TOKEN read @sinkplane/shared from GitHub Packages (see .github/actions/setup).
+  packages: read
+
+concurrency:
+  group: android-apk-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: build Android APK
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Real phones (arm64) + emulators (x86_64). Add armeabi-v7a,x86 for very old devices.
+      ARCHITECTURES: arm64-v8a,x86_64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - uses: ./.github/actions/setup
+        with:
+          packages-token: ${{ secrets.PACKAGES_AUTH_TOKEN || secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      # Gradle wrapper/dependency caching. Caches written on pull_request refs aren't shared
+      # between PRs, so expect mostly cold builds.
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Generate native Android project (expo prebuild)
+        run: pnpm exec expo prebuild --platform android --no-install
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures="$ARCHITECTURES"
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          tag="android-pr-${PR_NUMBER}"
+          apk="sinkplane-pr-${PR_NUMBER}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$apk"
+          notes="Release APK for ${PR_URL} (${SHA::7}), built by ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}.
+
+          Signed with a debug key: for sideloading only. Architectures: ${ARCHITECTURES}."
+          # A re-run replaces the APK on the release the first run created.
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --clobber
+          else
+            gh release create "$tag" "$apk" \
+              --target "$SHA" \
+              --prerelease \
+              --title "Android: #${PR_NUMBER} ${PR_TITLE}" \
+              --notes "$notes"
+          fi
+
+      - name: Upload APK (on failure to publish)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sinkplane-pr-${{ github.event.pull_request.number }}-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: ignore
