@@ -13,12 +13,12 @@ interface VideoListItemProps {
   /** Watched position in seconds. */
   readonly progress?: number | undefined;
   readonly onPress?: ((video: Video) => void) | undefined;
-  /** Opens the item's actions (download); also offered as an accessibility action. */
+  /** Opens the item's actions (play on a TV, download); also offered as an accessibility action. */
   readonly onLongPress?: ((video: Video) => void) | undefined;
 }
 
 const LONG_PRESS_ACTION = 'longpress';
-const LONG_PRESS_ACTIONS = [{ name: LONG_PRESS_ACTION, label: 'Download options' }];
+const LONG_PRESS_ACTIONS = [{ name: LONG_PRESS_ACTION, label: 'More options' }];
 
 /** The embedded channel as the API may send it: some payloads omit it, or its icon. */
 type ListChannel = { readonly title?: string; readonly icon?: ApiImage | null } | null | undefined;

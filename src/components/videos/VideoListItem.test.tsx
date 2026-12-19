@@ -134,12 +134,12 @@ describe('VideoListItem', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it('offers the long press as a "Download options" accessibility action', async () => {
+  it('offers the long press as a "More options" accessibility action', async () => {
     const onLongPress = jest.fn();
     await render(<VideoListItem video={video} onLongPress={onLongPress} />);
     const item = screen.getByTestId('video-list-item-video-1');
     expect(item.props['accessibilityActions']).toEqual([
-      { name: 'longpress', label: 'Download options' },
+      { name: 'longpress', label: 'More options' },
     ]);
 
     await fireEvent(item, 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });

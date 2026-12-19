@@ -94,7 +94,7 @@ function LibraryList({ state, offline, onSync }: LibraryListProps): ReactElement
         header={offline ? <LibraryOfflineBanner /> : <LibrarySyncLine />}
         empty={<FeedEmpty isLoading={loading} error={feed.error} search={state.search.search} />}
       />
-      <DownloadSheets actions={menu} />
+      <DownloadSheets actions={menu} playOnTv />
     </>
   );
 }

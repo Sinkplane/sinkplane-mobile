@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 
 import { WIDESCREEN_ASPECT_RATIO } from '@/components/aspect-ratio';
-import { DESTRUCTIVE_COLOR } from '@/components/downloads/DownloadActionSheet';
+import { DESTRUCTIVE_COLOR } from '@/components/downloads/SheetRow';
 import {
   confirmDeleteAllDownloads,
   confirmDeleteDownload,

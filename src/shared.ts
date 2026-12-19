@@ -1,11 +1,12 @@
 /**
  * Mobile-safe re-exports from @sinkplane/shared.
  *
- * NEVER import from the '@sinkplane/shared' barrel in this app: it re-exports
- * the TV connection server (TCP + Bonjour + cookie manager), which requires
- * native modules this app does not include — the Metro bundle would fail to
- * resolve them. Import from the mobile-safe subpaths below, or add new ones
- * here (auth, storage, theme, content hooks, and types are all safe).
+ * NEVER import from the '@sinkplane/shared' barrel in this app: published versions
+ * before 0.2.0 re-export the TV connection server (TCP + Bonjour + cookie manager),
+ * which requires native modules this app does not include — the Metro bundle would
+ * fail to resolve them. Import from the mobile-safe subpaths below, or add new ones
+ * here (auth, storage, theme, content hooks, types and the companion protocol are
+ * all safe).
  */
 export { Colors } from '@sinkplane/shared/constants/colors';
 export { useStorageState } from '@sinkplane/shared/storage/useStorageState';
@@ -33,6 +34,24 @@ export { useGetVideoPost } from '@sinkplane/shared/videos/useGetVideoPost';
 export { useGetVideoDelivery } from '@sinkplane/shared/videos/useGetVideoDelivery';
 export { useUpdateVideoProgress } from '@sinkplane/shared/videos/useUpdateVideoProgress';
 export { useGetWatchHistoryInfinite } from '@sinkplane/shared/videos/useGetWatchHistory';
+
+// The TV ↔ phone protocol (native-free): this app browses for Sinkplane TV and talks to it.
+export {
+  COMPANION_PROTOCOL_VERSION,
+  COMPANION_SERVICE_PROTOCOL,
+  COMPANION_SERVICE_TYPE,
+  COMPANION_TXT_ID,
+  COMPANION_TXT_VERSION,
+  createLineReader,
+  decodeCompanionRequest,
+  decodeCompanionResponse,
+  deviceVerificationUrl,
+  encodeCompanionMessage,
+  type CompanionErrorCode,
+  type CompanionRequest,
+  type CompanionResponse,
+  type TvStatus,
+} from '@sinkplane/shared/companion/protocol';
 
 export type { User } from '@sinkplane/shared/types/user.interface';
 export type { Subscription } from '@sinkplane/shared/types/subscriptions.interface';

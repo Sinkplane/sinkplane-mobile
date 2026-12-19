@@ -61,7 +61,7 @@ function VideoFeed({
         paging={feed}
         empty={<FeedEmpty isLoading={feed.isLoading} error={feed.error} search={search} />}
       />
-      <DownloadSheets actions={menu} />
+      <DownloadSheets actions={menu} playOnTv />
     </>
   );
 }

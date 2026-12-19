@@ -13,6 +13,7 @@
 
 import type * as ReactModule from 'react';
 import type * as ReactNativeModule from 'react-native';
+import type * as TcpSocketMock from '@test/mocks/react-native-tcp-socket';
 
 /** Props the Turnstile widget passes to the native WebView. */
 export interface MockWebViewProps {
@@ -62,6 +63,21 @@ jest.mock('expo-network', () => jest.requireActual<object>('@test/mocks/expo-net
 
 // expo-sqlite — the offline library: real SQL on Node's built-in SQLite, in memory (`rt.sqlite`).
 jest.mock('expo-sqlite', () => jest.requireActual<object>('@test/mocks/expo-sqlite'));
+
+// Sinkplane TVs on a fake local network (`rt.lan`): Bonjour scans and the TCP requests to them.
+jest.mock('react-native-zeroconf', () =>
+  jest.requireActual<object>('@test/mocks/react-native-zeroconf'),
+);
+jest.mock('react-native-tcp-socket', () => {
+  const mock = jest.requireActual<typeof TcpSocketMock>('@test/mocks/react-native-tcp-socket');
+  // Keys assigned by name: `__esModule` is not camelCase.
+  const mockModule: Record<string, unknown> = { ...mock, default: mock.tcpSocket };
+  mockModule['__esModule'] = true;
+  return mockModule;
+});
+
+// expo-web-browser — the TV sign-in page (`rt.webBrowser`).
+jest.mock('expo-web-browser', () => jest.requireActual<object>('@test/mocks/expo-web-browser'));
 
 // ---------------------------------------------------------------------------
 // expo-splash-screen

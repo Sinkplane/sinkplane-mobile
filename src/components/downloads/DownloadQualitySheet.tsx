@@ -17,10 +17,20 @@ interface SheetFrameProps {
   readonly visible: boolean;
   readonly onClose: () => void;
   readonly children: ReactNode;
+  /** The sheet's test id (its backdrop's is `<testID>-backdrop`). */
+  readonly testID?: string;
+  /** What tapping the backdrop does, for screen readers. */
+  readonly closeLabel?: string;
 }
 
 /** A bottom sheet over a dimmed backdrop; tapping the backdrop (or Android back) closes it. */
-export function DownloadSheetFrame({ visible, onClose, children }: SheetFrameProps): ReactElement {
+export function DownloadSheetFrame({
+  visible,
+  onClose,
+  children,
+  testID = 'download-sheet',
+  closeLabel = 'Close download options',
+}: SheetFrameProps): ReactElement {
   const sheetColor = useThemeColor(SHEET_COLORS, 'background');
   return (
     <Modal
@@ -31,12 +41,12 @@ export function DownloadSheetFrame({ visible, onClose, children }: SheetFramePro
       onRequestClose={onClose}
     >
       <Pressable
-        testID="download-sheet-backdrop"
+        testID={`${testID}-backdrop`}
         style={styles.backdrop}
         onPress={onClose}
-        accessibilityLabel="Close download options"
+        accessibilityLabel={closeLabel}
       >
-        <View testID="download-sheet" style={[styles.sheet, { backgroundColor: sheetColor }]}>
+        <View testID={testID} style={[styles.sheet, { backgroundColor: sheetColor }]}>
           {children}
         </View>
       </Pressable>

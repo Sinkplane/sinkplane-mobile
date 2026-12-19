@@ -1,13 +1,13 @@
 import type { ReactElement } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import {
   DownloadQualityList,
   DownloadSheetFrame,
-  sheetStyles,
-  usePressedRowColor,
 } from '@/components/downloads/DownloadQualitySheet';
+import { SheetRow } from '@/components/downloads/SheetRow';
+import { PlayOnTvRows } from '@/components/tv/PlayOnTvRows';
 import type { DownloadActions } from '@/components/downloads/use-download-actions';
 import { useSaveToPhotos, type SaveToPhotosState } from '@/hooks/use-save-to-photos';
 import type { VideoDownloadState } from '@/hooks/use-video-download';
@@ -19,8 +19,6 @@ import { formatBytes } from '@/utils/download-options';
 const LIBRARY_NAME = Platform.OS === 'ios' ? 'Photos' : 'your gallery';
 
 const PERCENT = 100;
-/** Delete actions, on either theme. */
-export const DESTRUCTIVE_COLOR = '#e5484d';
 
 /** A download's progress (0–1) as a whole percent: "42%". */
 export function downloadPercent(progress: number): string {
@@ -30,35 +28,6 @@ export function downloadPercent(progress: number): string {
 /** "Downloading 42%", or "Downloading…" before the transfer reports a size. */
 export function downloadingLabel(progress: number | null): string {
   return progress === null ? 'Downloading…' : `Downloading ${downloadPercent(progress)}`;
-}
-
-interface SheetRowProps {
-  readonly testID: string;
-  readonly label: string;
-  readonly onPress?: (() => void) | undefined;
-  readonly destructive?: boolean;
-}
-
-/** One action of the menu; without `onPress` it is a disabled (informational) row. */
-function SheetRow({ testID, label, onPress, destructive = false }: SheetRowProps): ReactElement {
-  const textColor = useThemeColor({}, 'text');
-  const mutedColor = useThemeColor({}, 'icon');
-  const pressedColor = usePressedRowColor();
-  const disabled = onPress === undefined;
-  const color = destructive ? DESTRUCTIVE_COLOR : textColor;
-  return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [sheetStyles.row, pressed && { backgroundColor: pressedColor }]}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-    >
-      <Text style={[sheetStyles.rowLabel, { color: disabled ? mutedColor : color }]}>{label}</Text>
-    </Pressable>
-  );
 }
 
 function saveLabel(state: SaveToPhotosState): string {
@@ -171,10 +140,14 @@ function stateNote(state: VideoDownloadState): string | undefined {
   return state.status === 'failed' ? `Couldn't download ${state.label}. Try again.` : undefined;
 }
 
-function ActionMenu({
-  title,
-  actions,
-}: Readonly<{ title: string; actions: DownloadActions }>): ReactElement {
+interface ActionMenuProps {
+  readonly title: string;
+  readonly actions: DownloadActions;
+  /** Offer "Play on <TV>" for the signed-in Sinkplane TVs on the network. */
+  readonly playOnTv: boolean;
+}
+
+function ActionMenu({ title, actions, playOnTv }: ActionMenuProps): ReactElement {
   const textColor = useThemeColor({}, 'text');
   const mutedColor = useThemeColor({}, 'icon');
   const note = stateNote(actions.download.state);
@@ -190,6 +163,9 @@ function ActionMenu({
           </Text>
         )}
       </View>
+      {playOnTv && actions.target !== undefined ? (
+        <PlayOnTvRows postId={actions.target.postId} onPlaying={actions.close} />
+      ) : null}
       <StateActions actions={actions} />
       <SheetRow
         testID="download-action-close"
@@ -204,11 +180,12 @@ function ActionMenu({
 /**
  * The download sheets of one video: the actions menu (download, progress + cancel, or play / save
  * to Photos / delete) and the quality list, in a single bottom sheet so switching between them
- * doesn't stack two modals.
+ * doesn't stack two modals. Lists pass `playOnTv` to also offer playing the video on a TV.
  */
 export function DownloadSheets({
   actions,
-}: Readonly<{ actions: DownloadActions }>): ReactElement | null {
+  playOnTv = false,
+}: Readonly<{ actions: DownloadActions; playOnTv?: boolean }>): ReactElement | null {
   const { target, sheet } = actions;
   if (target === undefined) {
     return null;
@@ -218,7 +195,12 @@ export function DownloadSheets({
       {sheet === 'quality' ? (
         <DownloadQualityList query={actions.options} onSelect={actions.select} />
       ) : (
-        <ActionMenu key={target.postId} title={target.title} actions={actions} />
+        <ActionMenu
+          key={target.postId}
+          title={target.title}
+          actions={actions}
+          playOnTv={playOnTv}
+        />
       )}
     </DownloadSheetFrame>
   );
