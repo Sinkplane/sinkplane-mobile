@@ -1,5 +1,5 @@
 import { Linking } from 'react-native';
-import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 
 import {
   DownloadSheets,
@@ -13,6 +13,8 @@ import type { DownloadOption } from '@/utils/download-options';
 import type { DownloadTarget } from '@/utils/download-target';
 import { mockFileSystem } from '@test/mocks/expo-file-system';
 import { mockMediaLibrary } from '@test/mocks/expo-media-library';
+import { renderWithLanTvs } from '@test/lan-helpers';
+import { mockLan } from '@test/mocks/lan';
 
 const mockRouter = { push: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -232,6 +234,32 @@ describe('DownloadSheets', () => {
     expect(screen.getByTestId('download-action-close')).toHaveTextContent('Cancel', {
       exact: true,
     });
+  });
+
+  it('lists play on TV first when asked to, and closes once the TV plays it', async () => {
+    const tv = mockLan.addTv({ id: 'tv-1', name: 'Living Room', signedIn: true });
+    const actions = makeActions({ status: 'idle' });
+    await renderWithLanTvs(<DownloadSheets actions={actions} playOnTv />);
+
+    await fireEvent.press(await screen.findByTestId('tv-play-tv-1'));
+
+    await waitFor(() => {
+      expect(actions.close).toHaveBeenCalledTimes(1);
+    });
+    expect(tv.plays).toEqual(['post-1']);
+    const [first, second] = screen.getAllByRole('button');
+    expect(first).toHaveAccessibleName('Play on Living Room');
+    expect(second).toHaveAccessibleName('Download…');
+  });
+
+  it("doesn't offer TVs unless asked to", async () => {
+    mockLan.addTv({ id: 'tv-1', signedIn: true });
+
+    await renderWithLanTvs(<DownloadSheets actions={makeActions({ status: 'idle' })} />);
+
+    expect(screen.getByTestId('download-action-download')).toBeTruthy();
+    expect(mockLan.connections).toEqual([]);
+    expect(screen.queryByTestId('tv-play-tv-1')).toBeNull();
   });
 
   it('the quality sheet lists the qualities and hands the choice over', async () => {

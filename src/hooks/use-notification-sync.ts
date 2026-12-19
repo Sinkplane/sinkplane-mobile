@@ -1,9 +1,9 @@
 import { logError } from '@/utils/log';
-import { useEffect, useRef, useState, type RefObject } from 'react';
-import { AppState } from 'react-native';
+import { useEffect, useRef, type RefObject } from 'react';
 import { usePathname } from 'expo-router';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 
+import { useAppIsActive } from '@/hooks/use-app-is-active';
 import { creatorNotificationSettingsKey } from '@/hooks/use-creator-notification-settings';
 import { isNonEmpty } from '@/hooks/is-non-empty';
 import {
@@ -25,19 +25,6 @@ import {
 const CREATOR_NOTIFICATION_EVENT = 'creatorNotification';
 
 const ignore = (): undefined => undefined;
-
-function useAppIsActive(): boolean {
-  const [active, setActive] = useState(AppState.currentState !== 'background');
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      setActive(state === 'active');
-    });
-    return () => {
-      subscription.remove();
-    };
-  }, []);
-  return active;
-}
 
 /** The current pathname, readable from async callbacks. */
 function usePathnameRef(): RefObject<string> {

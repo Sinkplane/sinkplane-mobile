@@ -8,6 +8,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { isPlayerRoute, MiniPlayer } from '@/components/player/MiniPlayer';
 import { PlaybackProvider } from '@/components/player/PlaybackSession';
+import { LanTvsProvider } from '@/components/tv/LanTvs';
+import { TvSignInPrompt } from '@/components/tv/TvSignInPrompt';
 import { lockAppOrientation } from '@/hooks/use-fullscreen-orientation';
 import { useClearLibraryOnSignOut } from '@/hooks/use-library';
 import { useNotificationSync } from '@/hooks/use-notification-sync';
@@ -110,28 +112,33 @@ function RootNavigator(): ReactElement {
   // First signed-in launch: the offline support wizard comes before the rest of the app.
   const offlinePreferences = useOfflinePreferences();
   const needsOfflineSetup = signedIn && offlinePreferences === null;
+  const inApp = signedIn && !needsOfflineSetup;
 
   // The playback session outlives the player pages (mini player); signing out stops it.
+  // Signed in, the app looks for Sinkplane TVs on the Wi-Fi: to sign them in, and to play on them.
   return (
     <PlaybackProvider active={signedIn}>
-      <View style={styles.root}>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Protected guard={signedIn && !needsOfflineSetup}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="video/[id]" />
-            <Stack.Screen name="live/[id]" />
-            <Stack.Screen name="downloads/index" />
-          </Stack.Protected>
-          <Stack.Protected guard={signedIn}>
-            <Stack.Screen name="offline-setup" />
-          </Stack.Protected>
-          <Stack.Protected guard={!signedIn}>
-            <Stack.Screen name="sign-in" />
-          </Stack.Protected>
-          <Stack.Screen name="+not-found" />
-        </Stack>
-        <MiniPlayer />
-      </View>
+      <LanTvsProvider active={inApp}>
+        <View style={styles.root}>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Protected guard={inApp}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="video/[id]" />
+              <Stack.Screen name="live/[id]" />
+              <Stack.Screen name="downloads/index" />
+            </Stack.Protected>
+            <Stack.Protected guard={signedIn}>
+              <Stack.Screen name="offline-setup" />
+            </Stack.Protected>
+            <Stack.Protected guard={!signedIn}>
+              <Stack.Screen name="sign-in" />
+            </Stack.Protected>
+            <Stack.Screen name="+not-found" />
+          </Stack>
+          <MiniPlayer />
+          {inApp ? <TvSignInPrompt /> : null}
+        </View>
+      </LanTvsProvider>
     </PlaybackProvider>
   );
 }

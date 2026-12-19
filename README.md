@@ -65,7 +65,7 @@ Built with [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/), React Native'
 - **Notifications:** local notifications, a foreground sync socket, and OS-scheduled background checks.
 - **Fold posture:** a local Expo module using Android Jetpack WindowManager and iOS hinge APIs where available.
 
-Shared authentication, API hooks, types, and theming live in [`@sinkplane/shared`](https://github.com/Sinkplane/sinkplane-shared). Mobile code imports its safe exports through [`src/shared.ts`](src/shared.ts); importing the package's root barrel pulls in TV-only native modules.
+Shared authentication, API hooks, types, and theming live in [`@sinkplane/shared`](https://github.com/Sinkplane/sinkplane-shared). Mobile code imports its safe exports through [`src/shared.ts`](src/shared.ts); before 0.2.0, importing the package's root barrel pulls in TV-only native modules.
 
 ## Development setup
 

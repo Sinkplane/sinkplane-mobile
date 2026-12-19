@@ -26,6 +26,8 @@ import type * as FileSystemMockModule from '@test/mocks/expo-file-system';
 import type * as MediaLibraryMockModule from '@test/mocks/expo-media-library';
 import type * as NetworkMockModule from '@test/mocks/expo-network';
 import type * as SqliteMockModule from '@test/mocks/expo-sqlite';
+import type * as LanMockModule from '@test/mocks/lan';
+import type * as WebBrowserMockModule from '@test/mocks/expo-web-browser';
 import type { OfflinePreferences } from '@/utils/offline/offline-preferences';
 import type * as WindowSizeHelperModule from '@test/window-size';
 import type * as SocketExports from './mock-floatplane-socket';
@@ -48,6 +50,8 @@ type FileSystemMock = typeof FileSystemMockModule;
 type MediaLibraryMock = typeof MediaLibraryMockModule;
 type NetworkMock = typeof NetworkMockModule;
 type SqliteMock = typeof SqliteMockModule;
+type LanMock = typeof LanMockModule;
+type WebBrowserMock = typeof WebBrowserMockModule;
 
 /** `OFFLINE_PREFERENCES_KEY` (not imported: app modules load per test, after the module reset). */
 const OFFLINE_PREFERENCES_KEY = 'sinkplane.offline.preferences';
@@ -81,6 +85,10 @@ export type Runtime = TestUtils & {
   mediaLibrary: MediaLibraryMock['mockMediaLibrary'];
   /** expo-network mock: `set({ isConnected, isInternetReachable })`, `offline()`, `online()`. */
   network: NetworkMock['mockNetwork'];
+  /** Sinkplane TVs on the fake local network: `addTv(...)`, `update(...)`, `tv.requests` / `tv.plays`. */
+  lan: LanMock['mockLan'];
+  /** expo-web-browser mock: `opened` URLs, `dismissals`, `close()` (the user closes it). */
+  webBrowser: WebBrowserMock['mockWebBrowser'];
   /** The in-memory SQLite behind the offline library. */
   sqlite: SqliteMock['mockSqlite'];
   /**
@@ -129,6 +137,8 @@ export function loadRuntime(): Runtime {
   const foldPostureMock = jest.requireActual<FoldPostureMock>('@test/mocks/fold-posture');
   const networkMock = jest.requireActual<NetworkMock>('@test/mocks/expo-network');
   const sqliteMock = jest.requireActual<SqliteMock>('@test/mocks/expo-sqlite');
+  const lanMock = jest.requireActual<LanMock>('@test/mocks/lan');
+  const webBrowserMock = jest.requireActual<WebBrowserMock>('@test/mocks/expo-web-browser');
   const windowSize = jest.requireActual<WindowSizeHelper>('@test/window-size');
   const fileSystemMock = jest.requireActual<FileSystemMock>('@test/mocks/expo-file-system');
   const mediaLibraryMock = jest.requireActual<MediaLibraryMock>('@test/mocks/expo-media-library');
@@ -148,6 +158,8 @@ export function loadRuntime(): Runtime {
   mediaLibraryMock.mockMediaLibrary.reset();
   secureStore.items.clear();
   sqliteMock.mockSqlite.reset();
+  lanMock.mockLan.reset();
+  webBrowserMock.mockWebBrowser.reset();
   const seedOfflinePreferences = (preferences: OfflinePreferences | null): void => {
     if (preferences === null) {
       secureStore.items.delete(OFFLINE_PREFERENCES_KEY);
@@ -181,6 +193,8 @@ export function loadRuntime(): Runtime {
     mediaLibrary: mediaLibraryMock.mockMediaLibrary,
     network: networkMock.mockNetwork,
     sqlite: sqliteMock.mockSqlite,
+    lan: lanMock.mockLan,
+    webBrowser: webBrowserMock.mockWebBrowser,
     seedOfflinePreferences,
     alert: spyOnAlert(reactNative.Alert),
     seedDownloads: (videos?: readonly DownloadedVideo[]) => {
