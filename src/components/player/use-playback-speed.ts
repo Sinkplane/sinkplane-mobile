@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import * as SecureStore from 'expo-secure-store';
 import type { VideoPlayer } from 'expo-video';
 
 import { HOLD_PLAYBACK_RATE } from '@/components/player/constants';
@@ -19,12 +20,15 @@ export interface PlaybackSpeed {
   selectSpeed: (rate: number) => void;
 }
 
+/** Where the speed menu's pick is saved. */
+const SPEED_KEY = 'playbackSpeed';
+
 /**
  * The playback speed picked in the speed menu (persisted across videos), applied to the player
  * unless a press-and-hold boost is active. Live streams always play at 1×.
  */
 function usePlaybackRate(player: VideoPlayer, live: boolean, holding: boolean) {
-  const [[, storedRate], setStoredRate] = useStorageState<number>('playbackSpeed');
+  const [[, storedRate], setStoredRate] = useStorageState<number>(SPEED_KEY);
   const rate = live ? 1 : (storedRate ?? 1);
 
   useEffect(() => {
@@ -68,4 +72,32 @@ export function usePlaybackSpeed(player: VideoPlayer, live: boolean): PlaybackSp
       setMenuOpen(false);
     },
   };
+}
+
+/** A saved speed (`useStorageState` saves it as JSON), else 1×. */
+function savedRate(value: string | null): number {
+  const rate = Number(value ?? undefined);
+  return Number.isFinite(rate) && rate > 0 ? rate : 1;
+}
+
+/**
+ * The speed picked in the speed menu (1× until one is, or when it can't be read, e.g. a locked
+ * iPhone's keychain), or `null` while it's still being read.
+ */
+export function useSavedPlaybackRate(): number | null {
+  const [rate, setRate] = useState<number | null>(null);
+  useEffect(() => {
+    let current = true;
+    void SecureStore.getItemAsync(SPEED_KEY)
+      .then(savedRate, () => 1)
+      .then((value) => {
+        if (current) {
+          setRate(value);
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
+  return rate;
 }

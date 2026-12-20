@@ -211,6 +211,26 @@ describe('MiniPlayer', () => {
     expect(player.play).toHaveBeenCalled();
   });
 
+  it('replays a video that played to its end instead of resuming it', async () => {
+    const player = await renderMinimized();
+    await act(() => {
+      player.pause();
+      player.emit('playToEnd');
+    });
+    player.play.mockClear();
+
+    await fireEvent.press(screen.getByLabelText('Play'));
+    expect(player.replay).toHaveBeenCalledTimes(1);
+    expect(player.play).not.toHaveBeenCalled();
+
+    // Playing again: the button pauses, and a later press resumes (not replays).
+    await fireEvent.press(screen.getByLabelText('Pause'));
+    expect(player.pause).toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Play'));
+    expect(player.replay).toHaveBeenCalledTimes(1);
+    expect(player.play).toHaveBeenCalledTimes(1);
+  });
+
   it('highlights its buttons while they are pressed (full press interaction)', async () => {
     const player = await renderMinimized();
     const button = screen.getByLabelText('Pause');

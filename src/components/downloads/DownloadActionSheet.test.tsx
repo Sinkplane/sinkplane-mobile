@@ -262,6 +262,35 @@ describe('DownloadSheets', () => {
     expect(screen.queryByTestId('tv-play-tv-1')).toBeNull();
   });
 
+  it('offers the queue action only when asked to, after the TV rows and before the downloads', async () => {
+    mockLan.addTv({ id: 'tv-1', signedIn: true });
+    await renderWithLanTvs(
+      <DownloadSheets actions={makeActions({ status: 'idle' })} playOnTv queue />,
+    );
+
+    await screen.findByTestId('tv-play-tv-1');
+    const [first, second, third] = screen.getAllByRole('button');
+    expect(first).toHaveAccessibleName('Play on Living Room');
+    expect(second).toHaveAccessibleName('Add to queue');
+    expect(third).toHaveAccessibleName('Download…');
+  });
+
+  it('offers the queue action without TVs, and closes the sheet when it is used', async () => {
+    const actions = await renderSheets(makeActions({ status: 'idle' }));
+    expect(screen.queryByTestId('queue-action-add')).toBeNull();
+
+    await render(<DownloadSheets actions={actions} queue />);
+    await fireEvent.press(screen.getByTestId('queue-action-add'));
+    expect(actions.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no queue action on the quality sheet', async () => {
+    await render(
+      <DownloadSheets actions={makeActions({ status: 'idle' }, { sheet: 'quality' })} queue />,
+    );
+    expect(screen.queryByTestId('queue-action-add')).toBeNull();
+  });
+
   it('the quality sheet lists the qualities and hands the choice over', async () => {
     const actions = await renderSheets(makeActions({ status: 'idle' }, { sheet: 'quality' }));
     expect(screen.getByText('Download quality')).toBeTruthy();

@@ -16,12 +16,19 @@ function useAnyoneLive(): boolean {
   return useLiveStreams(token, creators, { poll: true }).some((stream) => stream.status === 'live');
 }
 
-function useTabColors(): { backgroundColor: string; tintColor: string; iconColor: string } {
+/** The tab bar's colors (selected / unselected icons and labels, the Live badge). */
+function useTabBarStyle() {
   const backgroundColor = useThemeColor({}, 'background');
   // The shared dark tint (#aaa) is nearly indistinguishable from the unselected icon color.
   const tintColor = useThemeColor({ dark: '#fff' }, 'tabIconSelected');
   const iconColor = useThemeColor({}, 'tabIconDefault');
-  return { backgroundColor, tintColor, iconColor };
+  return {
+    backgroundColor,
+    badgeBackgroundColor: LIVE_RED,
+    tintColor,
+    iconColor: { default: iconColor, selected: tintColor },
+    labelStyle: { default: { color: iconColor }, selected: { color: tintColor } },
+  };
 }
 
 // iOS automatic insets leave the status bar uncovered; screens pad themselves via useTabScreenInsets.
@@ -37,6 +44,10 @@ function triggerOptions(backgroundColor: string) {
 }
 
 const VIDEOS_ICON = { default: 'play.rectangle', selected: 'play.rectangle.fill' } as const;
+const QUEUE_ICON = {
+  default: 'list.bullet.rectangle',
+  selected: 'list.bullet.rectangle.fill',
+} as const;
 const HISTORY_ICON = { default: 'clock', selected: 'clock.fill' } as const;
 const SETTINGS_ICON = { default: 'gearshape', selected: 'gearshape.fill' } as const;
 
@@ -44,20 +55,18 @@ export default function TabLayout(): ReactElement {
   // Tapped notifications open their video (this layout only exists while signed in).
   useNotificationNavigation();
   const isLive = useAnyoneLive();
-  const { backgroundColor, tintColor, iconColor } = useTabColors();
-  const trigger = triggerOptions(backgroundColor);
+  const tabBar = useTabBarStyle();
+  const trigger = triggerOptions(tabBar.backgroundColor);
 
   return (
-    <NativeTabs
-      backgroundColor={backgroundColor}
-      badgeBackgroundColor={LIVE_RED}
-      tintColor={tintColor}
-      iconColor={{ default: iconColor, selected: tintColor }}
-      labelStyle={{ default: { color: iconColor }, selected: { color: tintColor } }}
-    >
+    <NativeTabs {...tabBar}>
       <NativeTabs.Trigger name="index" {...trigger}>
         <NativeTabs.Trigger.Label>Videos</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={VIDEOS_ICON} md="video_library" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="queue" {...trigger}>
+        <NativeTabs.Trigger.Label>Queue</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={QUEUE_ICON} md="playlist_play" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="history" {...trigger}>
         <NativeTabs.Trigger.Label>History</NativeTabs.Trigger.Label>

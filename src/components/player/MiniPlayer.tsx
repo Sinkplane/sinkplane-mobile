@@ -1,5 +1,6 @@
 import { Animated, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useEvent } from 'expo';
+import { useState } from 'react';
+import { useEvent, useEventListener } from 'expo';
 import { usePathname, useRouter } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { VideoView, type VideoPlayer } from 'expo-video';
@@ -12,11 +13,13 @@ import {
   type PlaybackSession,
 } from '@/components/player/PlaybackSession';
 import { useCornerDrag } from '@/components/player/use-corner-drag';
+import { usePlayQueue, usePlayQueueStore } from '@/components/queue/PlayQueue';
 import { isNonEmpty } from '@/hooks/is-non-empty';
 import { useIsOffline } from '@/hooks/use-offline';
 import { useWatchProgress } from '@/hooks/use-watch-progress';
 import { useSession, useUpdateVideoProgress } from '@/shared';
 import { MINI_PLAYER_MARGIN, miniPlayerSize, type Edges } from '@/utils/mini-player-layout';
+import { nextItem } from '@/utils/play-queue';
 
 const IOS_TAB_BAR_CLEARANCE = 64;
 const ANDROID_TAB_BAR_CLEARANCE = 80;
@@ -31,6 +34,7 @@ const ICONS = {
   play: { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' },
   pause: { ios: 'pause.fill', android: 'pause', web: 'pause' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
+  next: { ios: 'forward.end.fill', android: 'skip_next', web: 'skip_next' },
 } satisfies Record<string, SymbolViewProps['name']>;
 
 /** The page routes that show the player themselves (the mini player hides there). */
@@ -99,23 +103,62 @@ function MiniButton({
   );
 }
 
-/** Play/pause and close, over the tile's top corners. */
-function MiniButtons({ player }: Readonly<{ player: VideoPlayer }>) {
+/** Skips to the first queued video (other than the one playing); only while there is one. */
+function NextButton({ currentId }: Readonly<{ currentId: string }>) {
+  const queue = usePlayQueueStore();
+  const { items } = usePlayQueue();
+  if (nextItem(items, currentId) === undefined) {
+    return null;
+  }
+  return (
+    <MiniButton
+      icon={ICONS.next}
+      label="Play next video"
+      onPress={() => {
+        queue.playNext(currentId);
+      }}
+    />
+  );
+}
+
+/** Play/pause and Next over the tile's top-left corner, close over its top-right one. */
+/** Whether the video played to its end (until it plays again: a finished player needs a replay). */
+function usePlayedToEnd(player: VideoPlayer): boolean {
+  const [ended, setEnded] = useState(false);
+  useEventListener(player, 'playToEnd', () => {
+    setEnded(true);
+  });
+  useEventListener(player, 'playingChange', ({ isPlaying }) => {
+    if (isPlaying) {
+      setEnded(false);
+    }
+  });
+  return ended;
+}
+
+function MiniButtons({ player, media }: Readonly<{ player: VideoPlayer; media: PlaybackMedia }>) {
   const store = usePlaybackStore();
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
+  const ended = usePlayedToEnd(player);
   return (
     <View style={styles.buttons} pointerEvents="box-none">
-      <MiniButton
-        icon={isPlaying ? ICONS.pause : ICONS.play}
-        label={isPlaying ? 'Pause' : 'Play'}
-        onPress={() => {
-          if (isPlaying) {
-            player.pause();
-          } else {
-            player.play();
-          }
-        }}
-      />
+      <View style={styles.group} pointerEvents="box-none">
+        <MiniButton
+          icon={isPlaying ? ICONS.pause : ICONS.play}
+          label={isPlaying ? 'Pause' : 'Play'}
+          onPress={() => {
+            // A finished video only plays again from the start.
+            if (isPlaying) {
+              player.pause();
+            } else if (ended) {
+              player.replay();
+            } else {
+              player.play();
+            }
+          }}
+        />
+        {media.kind === 'video' ? <NextButton currentId={media.id} /> : null}
+      </View>
       <MiniButton icon={ICONS.close} label="Close mini player" onPress={() => store?.close()} />
     </View>
   );
@@ -152,7 +195,7 @@ function MiniPlayerTile({ session }: Readonly<{ session: PlaybackSession }>) {
         accessibilityRole="button"
         accessibilityLabel={`Open ${media.title ?? 'video'}`}
       />
-      <MiniButtons player={player} />
+      <MiniButtons player={player} media={media} />
     </Animated.View>
   );
 }
@@ -191,6 +234,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     padding: 4,
+  },
+  group: {
+    flexDirection: 'row',
+    gap: 4,
   },
   button: {
     padding: 6,

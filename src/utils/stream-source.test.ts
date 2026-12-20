@@ -1,5 +1,10 @@
 import type { DownloadedVideo } from '@/utils/download-library';
-import { buildVideoSource, downloadedVideoSource, getStreamUrl } from '@/utils/stream-source';
+import {
+  buildVideoSource,
+  downloadedVideoSource,
+  getStreamUrl,
+  videoPlaybackKey,
+} from '@/utils/stream-source';
 import { BROWSER_USER_AGENT, type VideoDelivery } from '@/shared';
 
 const delivery = (
@@ -171,5 +176,12 @@ describe('downloadedVideoSource', () => {
       uri: 'file:///document/downloads/post-1.mp4',
       metadata: { title: 'Home Lab Tour' },
     });
+  });
+});
+
+describe('videoPlaybackKey', () => {
+  it('is the stream key, or the download key once downloaded', () => {
+    expect(videoPlaybackKey('p1', false)).toBe('video:p1');
+    expect(videoPlaybackKey('p1', true)).toBe('download:p1');
   });
 });

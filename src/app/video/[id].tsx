@@ -10,6 +10,7 @@ import { PlayerPlaceholder } from '@/components/player/PlayerPlaceholder';
 import { usePlayerPage } from '@/components/player/use-player-page';
 import { VideoPlayer } from '@/components/player/VideoPlayer';
 import type { EndScreenRenderer } from '@/components/player/use-end-screen';
+import { usePlayQueue } from '@/components/queue/PlayQueue';
 import { PostImage } from '@/components/video-page/PostImage';
 import { SuggestedVideos } from '@/components/video-page/SuggestedVideos';
 import { useVideoPageData, type VideoPageData } from '@/components/video-page/use-video-page-data';
@@ -17,7 +18,7 @@ import { VideoComments } from '@/components/video-page/VideoComments';
 import { useThemeColor, useUpdateVideoProgress, type VideoPost } from '@/shared';
 import type { DownloadedVideo } from '@/utils/download-library';
 import { playerPageLayout } from '@/utils/player-page-layout';
-import { buildVideoSource, downloadedVideoSource } from '@/utils/stream-source';
+import { buildVideoSource, downloadedVideoSource, videoPlaybackKey } from '@/utils/stream-source';
 
 type PlayerPage = ReturnType<typeof usePlayerPage>;
 
@@ -56,15 +57,17 @@ function hasStream(streamUrl: string | null | undefined): streamUrl is string {
 
 /**
  * The end screen: Floatplane's related posts (none: the plain ended controls). Opening one
- * replaces this page, so the finished video's page and player go away.
+ * replaces this page, so the finished video's page and player go away. With videos queued there's
+ * none: the next one replaces this page instead (`QueuePlayback`).
  */
 function useSuggestedEndScreen(
   data: VideoPageData,
   page: PlayerPage,
 ): EndScreenRenderer | undefined {
   const router = useRouter();
+  const queued = usePlayQueue().items.length > 0;
   const { suggested } = data;
-  if (suggested.length === 0) {
+  if (suggested.length === 0 || queued) {
     return undefined;
   }
   return ({ replay, dismiss }) => (
@@ -105,15 +108,15 @@ interface PlayerSlotProps {
   readonly onSaveProgress: (seconds: number) => void;
 }
 
-/**
- * The playback identity: a download's own, so reopening the page never picks up a player that was
- * streaming the same video (e.g. from the mini player, before the download finished).
- */
-function videoMedia(id: string, { title, channel }: NowPlaying, local: boolean): PlaybackMedia {
-  const key = local ? `download:${id}` : `video:${id}`;
-  const media: PlaybackMedia = { key, kind: 'video', id, title };
+/** What the mini player and the Queue tab show about this playback. */
+function videoMedia(id: string, playing: NowPlaying, local: boolean): PlaybackMedia {
+  const { title, channel, artwork } = playing;
+  const media: PlaybackMedia = { key: videoPlaybackKey(id, local), kind: 'video', id, title };
   if (channel !== undefined) {
     media.subtitle = channel;
+  }
+  if (artwork !== undefined) {
+    media.artwork = artwork;
   }
   return media;
 }

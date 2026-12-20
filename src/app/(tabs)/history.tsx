@@ -90,7 +90,7 @@ export default function History(): ReactElement {
         header={<Text style={[styles.title, { color: textColor }]}>Watch History</Text>}
         empty={<HistoryEmpty isLoading={history.isLoading} error={history.error} />}
       />
-      <DownloadSheets actions={menu} playOnTv />
+      <DownloadSheets actions={menu} playOnTv queue />
     </TabScreen>
   );
 }
