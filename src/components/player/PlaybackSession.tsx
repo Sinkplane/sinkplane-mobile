@@ -21,6 +21,8 @@ export interface PlaybackMedia {
   title?: string;
   /** Channel / creator name. */
   subtitle?: string;
+  /** Thumbnail URL (the Queue tab's Now playing row). */
+  artwork?: string;
   /** Saved position (seconds) to resume from if the player hasn't started yet when a view takes it over. */
   resumeAt?: number | undefined;
 }
@@ -126,6 +128,19 @@ export class PlaybackStore {
         this.release(player);
       }
     }, 0);
+  }
+
+  /**
+   * Start `media` straight in the mini player, with no page showing it (the play queue), replacing
+   * any other playback. Not while rendering: it notifies.
+   */
+  start(media: PlaybackMedia, source: VideoSource, setup: (instance: VideoPlayer) => void): void {
+    if (this.session) {
+      this.retire(this.session);
+    }
+    const player = createVideoPlayer(source);
+    setup(player);
+    this.setSession({ media, player, minimized: true });
   }
 
   /** Hand the session's player to the mini player (the page is about to close). */

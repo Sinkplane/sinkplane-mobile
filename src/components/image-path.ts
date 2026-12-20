@@ -11,3 +11,8 @@ export function imagePath(image: ApiImage | null | undefined): string | undefine
   const path = image?.path ?? '';
   return path === '' ? undefined : path;
 }
+
+/** A saved image URL as an `expo-image` source (`null` when there is none). */
+export function imageSource(url: string | undefined): string | null {
+  return url === undefined || url === '' ? null : url;
+}

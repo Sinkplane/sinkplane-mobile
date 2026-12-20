@@ -7,6 +7,7 @@ import {
   DownloadSheetFrame,
 } from '@/components/downloads/DownloadQualitySheet';
 import { SheetRow } from '@/components/downloads/SheetRow';
+import { QueueSheetRow } from '@/components/queue/QueueSheetRow';
 import { PlayOnTvRows } from '@/components/tv/PlayOnTvRows';
 import type { DownloadActions } from '@/components/downloads/use-download-actions';
 import { useSaveToPhotos, type SaveToPhotosState } from '@/hooks/use-save-to-photos';
@@ -140,14 +141,38 @@ function stateNote(state: VideoDownloadState): string | undefined {
   return state.status === 'failed' ? `Couldn't download ${state.label}. Try again.` : undefined;
 }
 
-interface ActionMenuProps {
-  readonly title: string;
-  readonly actions: DownloadActions;
+/** The actions a list adds above the download ones. */
+interface ListOptions {
   /** Offer "Play on <TV>" for the signed-in Sinkplane TVs on the network. */
   readonly playOnTv: boolean;
+  /** Offer adding the video to the play queue (or removing it). */
+  readonly queue: boolean;
 }
 
-function ActionMenu({ title, actions, playOnTv }: ActionMenuProps): ReactElement {
+interface ActionMenuProps extends ListOptions {
+  readonly title: string;
+  readonly actions: DownloadActions;
+}
+
+/** "Play on <TV>" rows, then the queue action, when the list asks for them. */
+function ListRows({
+  actions,
+  playOnTv,
+  queue,
+}: ListOptions & { readonly actions: DownloadActions }): ReactElement | null {
+  const { target } = actions;
+  if (target === undefined) {
+    return null;
+  }
+  return (
+    <>
+      {playOnTv ? <PlayOnTvRows postId={target.postId} onPlaying={actions.close} /> : null}
+      {queue ? <QueueSheetRow target={target} onDone={actions.close} /> : null}
+    </>
+  );
+}
+
+function ActionMenu({ title, actions, playOnTv, queue }: ActionMenuProps): ReactElement {
   const textColor = useThemeColor({}, 'text');
   const mutedColor = useThemeColor({}, 'icon');
   const note = stateNote(actions.download.state);
@@ -163,9 +188,7 @@ function ActionMenu({ title, actions, playOnTv }: ActionMenuProps): ReactElement
           </Text>
         )}
       </View>
-      {playOnTv && actions.target !== undefined ? (
-        <PlayOnTvRows postId={actions.target.postId} onPlaying={actions.close} />
-      ) : null}
+      <ListRows actions={actions} playOnTv={playOnTv} queue={queue} />
       <StateActions actions={actions} />
       <SheetRow
         testID="download-action-close"
@@ -180,12 +203,18 @@ function ActionMenu({ title, actions, playOnTv }: ActionMenuProps): ReactElement
 /**
  * The download sheets of one video: the actions menu (download, progress + cancel, or play / save
  * to Photos / delete) and the quality list, in a single bottom sheet so switching between them
- * doesn't stack two modals. Lists pass `playOnTv` to also offer playing the video on a TV.
+ * doesn't stack two modals. Lists pass `playOnTv` to also offer playing the video on a TV, and
+ * `queue` to offer adding it to the play queue.
  */
 export function DownloadSheets({
   actions,
   playOnTv = false,
-}: Readonly<{ actions: DownloadActions; playOnTv?: boolean }>): ReactElement | null {
+  queue = false,
+}: Readonly<{
+  actions: DownloadActions;
+  playOnTv?: boolean;
+  queue?: boolean;
+}>): ReactElement | null {
   const { target, sheet } = actions;
   if (target === undefined) {
     return null;
@@ -200,6 +229,7 @@ export function DownloadSheets({
           title={target.title}
           actions={actions}
           playOnTv={playOnTv}
+          queue={queue}
         />
       )}
     </DownloadSheetFrame>

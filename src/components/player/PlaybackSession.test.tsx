@@ -226,3 +226,51 @@ describe('PlaybackStore', () => {
     expect(mock(b).release).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('PlaybackStore.start (the play queue)', () => {
+  it('starts a new player for the media in the mini player, with no page, and notifies', () => {
+    const store = new PlaybackStore();
+    const listener = jest.fn();
+    store.subscribe(listener);
+    const setup = jest.fn();
+    const media = { ...video('a'), artwork: 'https://img/a.jpg' };
+
+    store.start(media, SOURCE, setup);
+
+    const session = store.getSnapshot();
+    expect(session).toMatchObject({ media, minimized: true });
+    expect(mockVideoPlayerState.players).toHaveLength(1);
+    expect(mockVideoPlayerState.lastPlayer().source).toBe(SOURCE);
+    expect(session?.player).toBe(mockVideoPlayerState.lastPlayer() as unknown as VideoPlayer);
+    expect(setup).toHaveBeenCalledWith(session?.player);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces the playing video: the old player is paused and released', () => {
+    const store = new PlaybackStore();
+    store.start(video('a'), SOURCE, jest.fn());
+    const first = store.getSnapshot()?.player;
+    if (!first) {
+      throw new Error('No session');
+    }
+
+    store.start(video('b'), SOURCE, jest.fn());
+
+    expect(mock(first).pause).toHaveBeenCalled();
+    expect(mock(first).release).toHaveBeenCalledTimes(1);
+    expect(store.getSnapshot()?.media.key).toBe('video:b');
+    expect(store.getSnapshot()?.player).not.toBe(first);
+  });
+
+  it('suspends a page that still shows the old player instead of releasing it', () => {
+    const store = new PlaybackStore();
+    const { player: shown } = store.acquire(video('a'), SOURCE);
+    store.attach(shown);
+
+    store.start(video('b'), SOURCE, jest.fn());
+
+    expect(mock(shown).pause).toHaveBeenCalled();
+    expect(mock(shown).release).not.toHaveBeenCalled();
+    expect(store.getSnapshot()?.media.key).toBe('video:b');
+  });
+});

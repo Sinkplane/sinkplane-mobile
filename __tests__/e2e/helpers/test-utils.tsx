@@ -133,7 +133,7 @@ function nearestOnPress(element: TestInstance): () => unknown {
 // Non-focused tabs stay mounted (native tabs preload them), so scope queries with inTab().
 // ---------------------------------------------------------------------------
 
-export type TabName = 'index' | 'history' | 'live' | 'settings';
+export type TabName = 'index' | 'queue' | 'history' | 'live' | 'settings';
 
 /** The props of the native tab host / tab screens this file reads. */
 interface TabHostProps {

@@ -124,3 +124,11 @@ export function downloadedVideoSource(video: DownloadedVideo): VideoSource {
     }),
   };
 }
+
+/**
+ * A video's playback identity (`PlaybackMedia.key`): a download's own, so a page reopened after the
+ * download finished never picks up a player that was streaming the same video.
+ */
+export function videoPlaybackKey(postId: string, downloaded: boolean): string {
+  return downloaded ? `download:${postId}` : `video:${postId}`;
+}

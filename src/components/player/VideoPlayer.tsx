@@ -6,7 +6,7 @@ import { SpaceKeyListener } from '@modules/hardware-keys';
 import { SEEK_STEP_SECONDS } from '@/components/player/constants';
 import { useSessionPlayer, type PlaybackMedia } from '@/components/player/PlaybackSession';
 import type { PlayerControlsProps } from '@/components/player/PlayerControls';
-import { applyPlayerSettings } from '@/components/player/player-settings';
+import { applyPlayerSettings, setUpPlayer } from '@/components/player/player-settings';
 import { ControlsLayer, PlayerSurface } from '@/components/player/PlayerSurface';
 import { SpeedMenu } from '@/components/player/SpeedMenu';
 import { useEndScreen, type EndScreenRenderer } from '@/components/player/use-end-screen';
@@ -22,7 +22,6 @@ import type { TabletopLayout } from '@/hooks/use-fold-posture';
 import { usePlayerGestures, type SeekSide } from '@/hooks/use-player-gestures';
 import { useWatchProgress } from '@/hooks/use-watch-progress';
 
-const TIME_UPDATE_INTERVAL_SECONDS = 0.5;
 const ASPECT_WIDTH = 16;
 const ASPECT_HEIGHT = 9;
 
@@ -66,14 +65,6 @@ interface VideoPlayerProps {
 }
 
 type Props = Readonly<VideoPlayerProps>;
-
-function setUpPlayer(player: NativeVideoPlayer): void {
-  applyPlayerSettings(player, {
-    timeUpdateEventInterval: TIME_UPDATE_INTERVAL_SECONDS,
-    staysActiveInBackground: true,
-    showNowPlayingNotification: true,
-  });
-}
 
 /** The resume position travels with the session, for a view that takes over a not-yet-started player. */
 function sessionMediaFor({ media, live, initialTime }: Props): PlaybackMedia | undefined {
