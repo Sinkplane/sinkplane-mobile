@@ -3,11 +3,17 @@
  * `react-native-tcp-socket` mocks. `mockLan.addTv(...)` advertises a TV (running scans find it);
  * the phone's requests reach it over the fake sockets and it answers like the TV app does, with the
  * shared protocol. Tests change a TV (`mockLan.update(...)`: sign it in, make it unreachable or
- * silent) and inspect what it was asked (`tv.requests`, `tv.plays`).
+ * silent) and inspect what it was asked (`tv.requests`, `tv.plays`, `tv.queued`).
  */
 import type { Service, ZeroconfError } from 'react-native-zeroconf';
 
-import { decodeCompanionRequest, encodeCompanionMessage, type CompanionResponse } from '@/shared';
+import {
+  decodeCompanionRequest,
+  encodeCompanionMessage,
+  type CompanionErrorCode,
+  type CompanionFeature,
+  type CompanionResponse,
+} from '@/shared';
 
 export interface FakeTv {
   readonly id: string;
@@ -34,9 +40,15 @@ export interface FakeTv {
   readonly requests: string[];
   /** Post ids it opened. */
   readonly plays: string[];
+  /** What its status lists (`[]`: a TV from before the play queue, which answers `queue` as a bad request). */
+  features: CompanionFeature[];
+  /** Answered to a signed-in `queue` instead of adding the post (e.g. `unavailable`). */
+  queueError: CompanionErrorCode | null;
+  /** Post ids it added to its play queue, in order. */
+  readonly queued: string[];
 }
 
-export type FakeTvOptions = Partial<Omit<FakeTv, 'requests' | 'plays' | 'held'>>;
+export type FakeTvOptions = Partial<Omit<FakeTv, 'requests' | 'plays' | 'queued' | 'held'>>;
 
 /** The last scan the app started (`useZeroconf` options). */
 export interface ScanOptions {
@@ -79,7 +91,24 @@ function statusOf(tv: FakeTv): CompanionResponse {
     name: tv.name,
     signedIn: tv.signedIn,
     signIn: code === null ? null : { userCode: code, expiresInSeconds: tv.expiresInSeconds },
+    features: tv.features,
   };
+}
+
+/** A signed-in TV's answer to `play` or `queue`. */
+function actOn(tv: FakeTv, type: 'play' | 'queue', postId: string): CompanionResponse {
+  if (type === 'play') {
+    tv.plays.push(postId);
+    return { type: 'ok' };
+  }
+  if (!tv.features.includes('queue')) {
+    return { type: 'error', code: 'bad-request' };
+  }
+  if (tv.queueError !== null) {
+    return { type: 'error', code: tv.queueError };
+  }
+  tv.queued.push(postId);
+  return { type: 'ok' };
 }
 
 function responseTo(tv: FakeTv, line: string): CompanionResponse {
@@ -93,8 +122,7 @@ function responseTo(tv: FakeTv, line: string): CompanionResponse {
   if (!tv.signedIn) {
     return { type: 'error', code: 'signed-out' };
   }
-  tv.plays.push(decoded.request.postId);
-  return { type: 'ok' };
+  return actOn(tv, decoded.request.type, decoded.request.postId);
 }
 
 export const mockLan = {
@@ -120,10 +148,13 @@ export const mockLan = {
       answers: true,
       rawReply: null,
       holdReplies: false,
+      features: ['queue'],
+      queueError: null,
       ...options,
       id,
       requests: [],
       plays: [],
+      queued: [],
       held: [],
     };
     tvs.set(id, tv);

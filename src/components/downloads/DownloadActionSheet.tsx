@@ -154,7 +154,7 @@ interface ActionMenuProps extends ListOptions {
   readonly actions: DownloadActions;
 }
 
-/** "Play on <TV>" rows, then the queue action, when the list asks for them. */
+/** The TV rows ("Play on <TV>", "Add to queue on <TV>"), then the queue action, when the list asks for them. */
 function ListRows({
   actions,
   playOnTv,
@@ -166,7 +166,9 @@ function ListRows({
   }
   return (
     <>
-      {playOnTv ? <PlayOnTvRows postId={target.postId} onPlaying={actions.close} /> : null}
+      {playOnTv ? (
+        <PlayOnTvRows key={target.postId} postId={target.postId} onDone={actions.close} />
+      ) : null}
       {queue ? <QueueSheetRow target={target} onDone={actions.close} /> : null}
     </>
   );

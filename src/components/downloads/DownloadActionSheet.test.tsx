@@ -247,9 +247,23 @@ describe('DownloadSheets', () => {
       expect(actions.close).toHaveBeenCalledTimes(1);
     });
     expect(tv.plays).toEqual(['post-1']);
-    const [first, second] = screen.getAllByRole('button');
+    const [first, second, third] = screen.getAllByRole('button');
     expect(first).toHaveAccessibleName('Play on Living Room');
-    expect(second).toHaveAccessibleName('Download…');
+    expect(second).toHaveAccessibleName('Add to queue on Living Room');
+    expect(third).toHaveAccessibleName('Download…');
+  });
+
+  it('closes the sheet once the TV has queued the video', async () => {
+    const tv = mockLan.addTv({ id: 'tv-1', name: 'Living Room', signedIn: true });
+    const actions = makeActions({ status: 'idle' });
+    await renderWithLanTvs(<DownloadSheets actions={actions} playOnTv />);
+
+    await fireEvent.press(await screen.findByTestId('tv-queue-tv-1'));
+
+    await waitFor(() => {
+      expect(actions.close).toHaveBeenCalledTimes(1);
+    });
+    expect(tv.queued).toEqual(['post-1']);
   });
 
   it("doesn't offer TVs unless asked to", async () => {
@@ -269,10 +283,11 @@ describe('DownloadSheets', () => {
     );
 
     await screen.findByTestId('tv-play-tv-1');
-    const [first, second, third] = screen.getAllByRole('button');
+    const [first, second, third, fourth] = screen.getAllByRole('button');
     expect(first).toHaveAccessibleName('Play on Living Room');
-    expect(second).toHaveAccessibleName('Add to queue');
-    expect(third).toHaveAccessibleName('Download…');
+    expect(second).toHaveAccessibleName('Add to queue on Living Room');
+    expect(third).toHaveAccessibleName('Add to queue');
+    expect(fourth).toHaveAccessibleName('Download…');
   });
 
   it('offers the queue action without TVs, and closes the sheet when it is used', async () => {
