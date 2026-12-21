@@ -170,8 +170,8 @@ importers:
   .:
     dependencies:
       '@sinkplane/shared':
-        specifier: ^0.2.0
-        version: 0.2.0(@tanstack/react-query@5.107.1(@types/react@19.3.0)(react@19.3.0))(expo-secure-store@58.0.2(expo@58.0.23))(react-native@0.88.1(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        specifier: ^0.3.0
+        version: 0.3.0(@tanstack/react-query@5.107.1(@types/react@19.3.0)(react@19.3.0))(expo-secure-store@58.0.2(expo@58.0.23))(react-native@0.88.1(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@tanstack/react-query':
         specifier: ^5.104.5
         version: 5.107.1(@types/react@19.3.0)(react@19.3.0)
@@ -2237,8 +2237,8 @@ packages:
     resolution: {integrity: sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ==}
     engines: {node: '>=18'}
 
-  '@sinkplane/shared@0.2.0':
-    resolution: {integrity: sha512-V1MqgNwP9HSOYFGQYTIj430baIqjmTRcMJIqhh/kOve0aSv0uWphLtrwLH5a3xLPAcq5ZwfMRovOWHS6Ym4fUg==, tarball: https://npm.pkg.github.com/download/@sinkplane/shared/0.2.0/404fb7f1a65cec5050b7eec2631209a8ecbd6aa0}
+  '@sinkplane/shared@0.3.0':
+    resolution: {integrity: sha512-fj3KJACK3ePHoVWdf0NG/hIsdAsCT8RHWLQwgsYoi5BErFwrx5WgO6geqCvL5rGp2WdehNU1XCRk5vuas+785w==, tarball: https://npm.pkg.github.com/download/@sinkplane/shared/0.3.0/aab6c1a01816ea455df8267d4a33d9bf55575b15}
     peerDependencies:
       '@tanstack/react-query': ^5.104.2
       expo-secure-store: ~57.0.4
@@ -7927,7 +7927,7 @@ snapshots:
 
   '@sindresorhus/merge-streams@4.0.0': {}
 
-  '@sinkplane/shared@0.2.0(@tanstack/react-query@5.107.1(@types/react@19.3.0)(react@19.3.0))(expo-secure-store@58.0.2(expo@58.0.23))(react-native@0.88.1(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
+  '@sinkplane/shared@0.3.0(@tanstack/react-query@5.107.1(@types/react@19.3.0)(react@19.3.0))(expo-secure-store@58.0.2(expo@58.0.23))(react-native@0.88.1(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
     dependencies:
       '@tanstack/react-query': 5.107.1(@types/react@19.3.0)(react@19.3.0)
       expo-secure-store: 58.0.2(expo@58.0.23)

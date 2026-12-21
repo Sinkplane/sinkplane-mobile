@@ -4,6 +4,8 @@
  * (opened in the in-app browser, `rt.webBrowser`) and the TV signs itself in. A long press on a
  * list item offers "Play on <TV>" for each signed-in TV.
  */
+import { AccessibilityInfo } from 'react-native';
+
 import { loadRuntime, type Runtime } from './helpers/runtime';
 import { FIXED_NOW } from '@test/fixtures';
 
@@ -202,4 +204,117 @@ describe('long press: play on a TV', () => {
     expect(rt.screen.queryByTestId(/^tv-play-/)).toBeNull();
     expect(rt.screen.getByTestId('download-action-download')).toBeTruthy();
   });
+});
+
+describe('long press: add to a TV queue', () => {
+  it('adds the video to the TV queue and closes the menu', async () => {
+    const tv = rt.lan.addTv({ id: 'tv-1', name: 'Living Room', signedIn: true });
+    await openApp();
+    await longPressItem();
+    await rt.until(() => {
+      expect(rt.screen.getByTestId('tv-queue-tv-1')).toHaveTextContent(
+        'Add to queue on Living Room',
+      );
+    });
+
+    await rt.fireEvent.press(rt.screen.getByTestId('tv-queue-tv-1'));
+
+    await rt.until(() => {
+      expect(tv.queued).toEqual([POST_ID]);
+    });
+    await rt.until(() => {
+      expect(rt.screen.queryByTestId('download-actions-title')).toBeNull();
+    });
+    expect(tv.plays).toEqual([]);
+  });
+
+  it('offers only Play on a TV without the play queue', async () => {
+    rt.lan.addTv({ id: 'tv-1', name: 'Living Room', signedIn: true, features: [] });
+    await openApp();
+
+    await longPressItem();
+
+    await rt.until(() => rt.screen.getByTestId('tv-play-tv-1'));
+    expect(rt.screen.queryByTestId('tv-queue-tv-1')).toBeNull();
+  });
+
+  it("says so, and keeps the menu open, when the TV can't load the video", async () => {
+    const tv = rt.lan.addTv({
+      id: 'tv-1',
+      name: 'Living Room',
+      signedIn: true,
+      queueError: 'unavailable',
+    });
+    await openApp();
+    await longPressItem();
+    await rt.until(() => rt.screen.getByTestId('tv-queue-tv-1'));
+
+    await rt.fireEvent.press(rt.screen.getByTestId('tv-queue-tv-1'));
+
+    await rt.until(() => {
+      expect(rt.screen.getByTestId('tv-play-error')).toHaveTextContent(
+        "Living Room couldn't load this video.",
+      );
+    });
+    expect(tv.queued).toEqual([]);
+    expect(rt.screen.getByTestId('download-actions-title')).toBeTruthy();
+  });
+
+  it("keeps the phone's own Add to queue separate from the TV's", async () => {
+    const tv = rt.lan.addTv({ id: 'tv-1', name: 'Living Room', signedIn: true });
+    await openApp();
+    await longPressItem();
+    await rt.until(() => rt.screen.getByTestId('tv-queue-tv-1'));
+    expect(rt.screen.getByTestId('queue-action-add')).toBeTruthy();
+
+    await rt.fireEvent.press(rt.screen.getByTestId('queue-action-add'));
+
+    await rt.until(() => {
+      expect(rt.screen.queryByTestId('download-actions-title')).toBeNull();
+    });
+    expect(tv.queued).toEqual([]);
+    expect(tv.requests.filter((line) => line.includes('"queue"'))).toEqual([]);
+  });
+
+  it.each([
+    ['an add', 'tv-queue-tv-1'],
+    ['a play', 'tv-play-tv-1'],
+  ])(
+    "leaves another video's menu open when the TV answers %s after its own was dismissed",
+    async (_name, row) => {
+      const announce = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation();
+      const tv = rt.lan.addTv({ id: 'tv-1', name: 'Living Room', signedIn: true });
+      await openApp();
+      await longPressItem();
+      await rt.until(() => rt.screen.getByTestId(row));
+      rt.lan.update(tv.id, { holdReplies: true });
+      await rt.fireEvent.press(rt.screen.getByTestId(row));
+      await rt.until(() => {
+        expect(tv.held).toHaveLength(1);
+      });
+      await rt.fireEvent.press(rt.screen.getByTestId('download-action-close'));
+      await rt.until(() => {
+        expect(rt.screen.queryByTestId('download-actions-title')).toBeNull();
+      });
+      await rt.fireEvent(
+        rt.inTab('index').getByTestId('video-list-item-ch-tech-main-02'),
+        'longPress',
+      );
+      await rt.until(() => {
+        expect(rt.screen.getByTestId('download-actions-title')).toHaveTextContent(
+          'Main Channel Video 02',
+        );
+      });
+
+      rt.lan.release(tv.id);
+      await rt.advanceTime(200);
+
+      expect(rt.screen.getByTestId('download-actions-title')).toHaveTextContent(
+        'Main Channel Video 02',
+      );
+      expect(announce).not.toHaveBeenCalled();
+    },
+  );
 });

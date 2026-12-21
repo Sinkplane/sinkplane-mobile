@@ -22,9 +22,12 @@ const REQUEST_TIMEOUT_MS = 4000;
 type TvSocket = ReturnType<typeof TcpSocket.createConnection>;
 type Settle = (result: CompanionResponse | Error) => void;
 
-/** Why a request failed: no answer (`unreachable`), an unreadable one, or the TV's own error code. */
+/**
+ * Why a request failed: no connection (`unreachable`), a request sent but never answered
+ * (`no-answer`: the TV may have acted on it), an unreadable answer, or the TV's own error code.
+ */
 export class TvRequestError extends Error {
-  readonly code: CompanionErrorCode | 'unreachable' | 'bad-response';
+  readonly code: CompanionErrorCode | 'unreachable' | 'no-answer' | 'bad-response';
 
   constructor(code: TvRequestError['code']) {
     super(`TV request failed: ${code}`);
@@ -54,8 +57,17 @@ function settleOnce(
   };
 }
 
-/** Reads the TV's one-line answer; a closed or failed connection before it counts as unreachable. */
-function listen(socket: TvSocket, settle: Settle): void {
+/** Whether the request line went out: from then on, losing the connection means no answer. */
+interface Exchange {
+  sent: boolean;
+}
+
+function lostError(exchange: Exchange): TvRequestError {
+  return new TvRequestError(exchange.sent ? 'no-answer' : 'unreachable');
+}
+
+/** Reads the TV's one-line answer; a closed or failed connection before it is a lost exchange. */
+function listen(socket: TvSocket, exchange: Exchange, settle: Settle): void {
   const read = createLineReader((line) => {
     settle(decodeCompanionResponse(line) ?? new TvRequestError('bad-response'));
   });
@@ -66,10 +78,10 @@ function listen(socket: TvSocket, settle: Settle): void {
     }
   });
   socket.on('error', () => {
-    settle(new TvRequestError('unreachable'));
+    settle(lostError(exchange));
   });
   socket.on('close', () => {
-    settle(new TvRequestError('unreachable'));
+    settle(lostError(exchange));
   });
 }
 
@@ -79,17 +91,19 @@ export function requestTv(
   request: CompanionRequest,
 ): Promise<CompanionResponse> {
   return new Promise((resolve, reject) => {
+    const exchange: Exchange = { sent: false };
     const socket = TcpSocket.createConnection(
       { host: address.host, port: address.port, connectTimeout: REQUEST_TIMEOUT_MS },
       () => {
         socket.write(encodeCompanionMessage(request));
+        exchange.sent = true;
       },
     );
     const settle = settleOnce(socket, resolve, reject);
     const timer = setTimeout(() => {
-      settle(new TvRequestError('unreachable'));
+      settle(lostError(exchange));
     }, REQUEST_TIMEOUT_MS);
-    listen(socket, (result) => {
+    listen(socket, exchange, (result) => {
       clearTimeout(timer);
       settle(result);
     });
@@ -109,10 +123,23 @@ export async function fetchTvStatus(address: TvAddress): Promise<TvStatus> {
   return response;
 }
 
-/** Opens post `postId` on the TV (it must be signed in). */
-export async function playOnTv(address: TvAddress, postId: string): Promise<void> {
-  const response = await requestTv(address, { type: 'play', postId });
+/** Sends a request the TV answers with `ok` (anything else rejects with a `TvRequestError`). */
+async function requestOk(address: TvAddress, request: CompanionRequest): Promise<void> {
+  const response = await requestTv(address, request);
   if (response.type !== 'ok') {
     throw errorOf(response);
   }
+}
+
+/** Opens post `postId` on the TV (it must be signed in). */
+export function playOnTv(address: TvAddress, postId: string): Promise<void> {
+  return requestOk(address, { type: 'play', postId });
+}
+
+/**
+ * Adds post `postId` to the end of the TV's play queue (it must be signed in and list the `queue`
+ * feature). The TV loads the post with its own account first: `unavailable` when it can't.
+ */
+export function queueOnTv(address: TvAddress, postId: string): Promise<void> {
+  return requestOk(address, { type: 'queue', postId });
 }

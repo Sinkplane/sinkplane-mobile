@@ -48,6 +48,7 @@ export {
   deviceVerificationUrl,
   encodeCompanionMessage,
   type CompanionErrorCode,
+  type CompanionFeature,
   type CompanionRequest,
   type CompanionResponse,
   type TvStatus,

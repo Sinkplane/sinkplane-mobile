@@ -26,6 +26,7 @@ describe('fetchTvStatus', () => {
       name: 'Den',
       signedIn: false,
       signIn: { userCode: 'ABCD-EFGH', expiresInSeconds: 420 },
+      features: ['queue'],
     });
     expect(tv.requests).toEqual(['{"v":1,"type":"status"}']);
   });
@@ -153,7 +154,7 @@ describe('requestTv', () => {
     // Replace the data listener's behaviour: error before any data arrives.
     socket.emit('error', new Error('ECONNRESET'));
 
-    expect((await rejection(outcome)).code).toBe('unreachable');
+    expect((await rejection(outcome)).code).toBe('no-answer');
     expect(socket.destroyed).toBe(true);
   });
 
@@ -176,10 +177,10 @@ describe('requestTv', () => {
     expect((await rejection(requestTv(address(tv), { type: 'status' }))).code).toBe('bad-response');
   });
 
-  it('fails as unreachable when the TV closes the connection without an answer', async () => {
+  it('fails as no-answer when the TV closes the connection without an answer', async () => {
     const tv = mockLan.addTv({ rawReply: '' });
 
-    expect((await rejection(requestTv(address(tv), { type: 'status' }))).code).toBe('unreachable');
+    expect((await rejection(requestTv(address(tv), { type: 'status' }))).code).toBe('no-answer');
   });
 
   it('fails as soon as the TV closes the connection without an answer', async () => {
@@ -192,7 +193,7 @@ describe('requestTv', () => {
       await Promise.resolve();
       jest.advanceTimersByTime(1000);
 
-      expect((await outcome).code).toBe('unreachable');
+      expect((await outcome).code).toBe('no-answer');
     } finally {
       jest.useRealTimers();
     }
@@ -249,7 +250,7 @@ describe('requestTv', () => {
 
       jest.advanceTimersByTime(1);
 
-      expect((await outcome).code).toBe('unreachable');
+      expect((await outcome).code).toBe('no-answer');
       expect(tv.requests).toHaveLength(1);
     } finally {
       jest.useRealTimers();
