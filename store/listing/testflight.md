@@ -2,6 +2,40 @@
 
 Paste into App Store Connect › TestFlight › the build › Test Details. Update per build.
 
+## 1.0.2
+
+```
+New in this build: add videos to Sinkplane TV's play queue from your phone.
+
+Please try:
+1. Open the latest Sinkplane TV on the same Wi-Fi, signed in. On the phone, long-press a video in Videos or History: next to "Play on <your TV>" there's now "Add to queue on <your TV>".
+2. Add a few videos. Each goes to the end of the TV's play queue and nothing starts by itself; the TV plays them from its Play Queue button, or after the video it's playing now.
+3. If the TV can't load a video (for example one your TV's account can't watch), the phone says so. A TV running an older Sinkplane TV only offers "Play on".
+
+Known gaps:
+- New-post notifications still arrive while the app is open, or from a background check about every 15 minutes.
+
+Found a bug? Take a screenshot in the app and TestFlight will offer to send it with a comment, or file it at https://github.com/Sinkplane/sinkplane-mobile/issues (please leave out your password and session token).
+```
+
+## 1.0.1
+
+```
+New in this build: a play queue, and Sinkplane TV on your Wi-Fi.
+
+Please try:
+1. Play queue: long-press a video and choose Add to queue. With nothing playing it starts in the mini player while you keep browsing. Add a few more, then open the Queue tab to see what's up next. Long-press a row there to move or remove it.
+2. When a video ends, the next queued one plays by itself, in the mini player or on the video page. The mini player's skip button plays the next one now.
+3. Lock the phone or go to the Home Screen with videos queued: the next one should still start when the current one ends.
+4. Offline library: if you turned on offline support, its videos can be queued too (downloaded ones play without a connection).
+5. Sinkplane TV: with the Sinkplane TV app open on the same Wi-Fi, the phone offers to sign the TV in, and long-pressing a video offers "Play on <your TV>". iOS asks for local network access the first time; allow it.
+
+Known gaps:
+- New-post notifications still arrive while the app is open, or from a background check about every 15 minutes.
+
+Found a bug? Take a screenshot in the app and TestFlight will offer to send it with a comment, or file it at https://github.com/Sinkplane/sinkplane-mobile/issues (please leave out your password and session token).
+```
+
 ## First build
 
 ```
