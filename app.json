@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sinkplane",
     "slug": "sinkplane-mobile",
-    "version": "1.0.0",
+    "version": "1.0.4",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "sinkplanemobile",
